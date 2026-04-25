@@ -1,13 +1,12 @@
 """
 Test fixtures and configuration for pytest
 """
+import asyncio
 import sys
 from pathlib import Path
-
-import pytest
-import asyncio
 from typing import Generator
 
+import pytest
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:

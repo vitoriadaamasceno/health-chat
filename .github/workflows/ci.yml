@@ -57,6 +57,13 @@ jobs:
         cd backend
         mypy app --ignore-missing-imports || true
     
+    - name: Run database migrations
+      run: |
+        cd backend
+        alembic upgrade head
+      env:
+        DATABASE_URL: postgresql+psycopg2://chatbot_user:chatbot_pass@localhost:5432/chatbot_db
+
     - name: Run tests with pytest
       run: |
         cd backend
@@ -78,20 +85,22 @@ jobs:
     steps:
     - uses: actions/checkout@v3
     
+    - name: Prepare .env
+      run: cp .env.example .env
+
     - name: Build Docker images
-      run: |
-        docker-compose build
-    
+      run: docker compose build
+
     - name: Start services
       run: |
-        docker-compose up -d
+        docker compose up -d
         sleep 30
-    
+
     - name: Check service health
       run: |
-        docker-compose ps
+        docker compose ps
         curl -f http://localhost:8000/api/health || exit 1
-    
+
     - name: Stop services
       if: always()
-      run: docker-compose down
+      run: docker compose down -v --remove-orphans

@@ -1,9 +1,10 @@
 """
 Custom validators for request validation
 """
-from pydantic import field_validator, model_validator
-from typing import Optional, List
 import re
+from typing import List, Optional
+
+from pydantic import field_validator, model_validator
 
 
 def validate_email(email: str) -> str:

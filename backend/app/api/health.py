@@ -1,17 +1,18 @@
 """
 Health check endpoints with dependency validation
 """
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-from sqlalchemy import text
-from datetime import datetime
-from typing import Dict, Any, Tuple
 import logging
-import requests
+from datetime import datetime
+from typing import Any, Dict, Tuple
 
-from app.models.schemas import HealthCheck
-from app.dependencies import get_db
+import requests
+from fastapi import APIRouter, Depends
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
 from app.config import settings
+from app.dependencies import get_db
+from app.models.schemas import HealthCheck
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

@@ -1,10 +1,12 @@
 """
 Global exception handlers for FastAPI application
 """
-from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
 import logging
+
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
 from app.utils.exceptions import ChatbotException
 from app.utils.logging import get_logger
 

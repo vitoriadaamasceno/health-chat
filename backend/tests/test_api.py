@@ -3,13 +3,19 @@ Example integration tests for API endpoints
 """
 import pytest
 from fastapi.testclient import TestClient
+
 from app.main import app
 
 
 @pytest.fixture
 def client():
-    """Create a test client for the FastAPI app"""
-    return TestClient(app)
+    """Create a test client for the FastAPI app.
+
+    Uses ``with`` so o ``lifespan`` do FastAPI execute e ``init_db()`` crie as
+    tabelas no banco efêmero do CI (onde não rodamos ``alembic upgrade``).
+    """
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 class TestHealthEndpoint:

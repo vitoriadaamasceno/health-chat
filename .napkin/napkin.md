@@ -11,8 +11,8 @@
    Do instead: `docker compose run --rm --entrypoint "" -v "$PWD/backend/tests:/app/tests" -v "$PWD/backend/pytest.ini:/app/pytest.ini" -e PYTHONPATH=/app backend pytest -q -m "not e2e"`.
 2. **[2026-04-25] Antes de qualquer `docker compose up`, garantir `.env`**
    Do instead: `[ -f .env ] || cp .env.example .env` e só então `docker compose up -d --build`.
-3. **[2026-04-25] Black é o "Prettier" do Python — formatar antes do check**
-   Do instead: ao final de qualquer alteração `.py`, rodar `docker compose run --rm --entrypoint "" backend sh -c "cd /app && black app tests && isort app tests"` (escreve) e só então o check do CI. Versão pinada `black==23.12.1`; não criar `pyproject.toml`/`.flake8` sem ADR.
+3. **[2026-04-25] Formatar `.py`: ordem é `isort` → `black` E sempre montar volumes do host**
+   Do instead: `docker compose run --rm --entrypoint "" -v "$PWD/backend/app:/app/app" -v "$PWD/backend/tests:/app/tests" backend sh -c "cd /app && isort app tests && black app tests"`. Sem os mounts, o reformat fica no container efêmero e o `black --check` local mente "verde". `isort` antes de `black` porque `isort` pode quebrar formatação que `black` corrige depois. Versão pinada `black==23.12.1`; não criar `pyproject.toml`/`.flake8` sem ADR.
 4. **[2026-04-25] Lint bloqueante do CI usa subset de flake8 + black --check**
    Do instead: `docker compose run --rm --entrypoint "" backend sh -c "cd /app && flake8 . --select=E9,F63,F7,F82 && black --check app tests"`.
 5. **[2026-04-25] Rodar eval golden set após mexer em RAG**
@@ -29,11 +29,13 @@
    Do instead: não suprima a string — `Guardrails.is_insufficient_evidence` depende dela para limpar `sources`.
 
 ## Test Stability & Patterns
-1. **[2026-04-25] E2E é opt-in; CI roda só em push `main` / dispatch / PR com label `run-e2e`**
+1. **[2026-04-25] CI runner sem container backend ⇒ rodar `alembic upgrade head` antes de `pytest`**
+   Do instead: nos workflows que sobem só Postgres como service (não o stack Docker), adicionar passo `alembic upgrade head` antes de `pytest -q`; sem isso, `relation "documents" does not exist`.
+2. **[2026-04-25] E2E é opt-in; CI roda só em push `main` / dispatch / PR com label `run-e2e`**
    Do instead: tocou pipeline RAG ⇒ adicione a label `run-e2e` no PR ou rode local com `RUN_E2E=1`.
-2. **[2026-04-25] CI não tem container Chroma — código deve degradar**
+3. **[2026-04-25] CI não tem container Chroma — código deve degradar**
    Do instead: novos call-sites de Chroma usam try/except + log.warning + fallback DB-only (já implementado no `RAGService.__init__`).
-3. **[2026-04-25] Fixtures reutilizáveis ficam em `backend/tests/conftest.py`**
+4. **[2026-04-25] Fixtures reutilizáveis ficam em `backend/tests/conftest.py`**
    Do instead: use `sample_chunks`, `sample_query`, `sample_document_metadata` em vez de redefinir.
 
 ## Shell & Command Reliability

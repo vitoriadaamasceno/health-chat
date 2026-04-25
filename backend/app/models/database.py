@@ -1,20 +1,21 @@
 """
 Database models using SQLAlchemy
 """
+import uuid
+from datetime import datetime
+
 from sqlalchemy import (
+    Boolean,
     Column,
-    String,
-    Integer,
     DateTime,
-    Text,
     Float,
     ForeignKey,
+    Integer,
+    String,
     Table,
-    Boolean,
+    Text,
 )
 from sqlalchemy.orm import declarative_base, relationship
-from datetime import datetime
-import uuid
 
 Base = declarative_base()
 

@@ -2,9 +2,11 @@
 Repository pattern example for database operations
 This file shows best practices for CRUD operations with comprehensive logging
 """
+from typing import Generic, List, Optional, TypeVar
+
 from sqlalchemy.orm import Session
-from typing import Optional, List, Generic, TypeVar
-from app.models.database import User, Document, Conversation, Message
+
+from app.models.database import Conversation, Document, Message, User
 from app.utils.logging import get_logger
 
 # Type variable para criar repositórios genéricos

@@ -2,17 +2,19 @@
 Database seed script - creates initial data for testing
 Run with: python -m backend.app.seed_data
 """
+import logging
 import sys
 from pathlib import Path
-import logging
 
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from app.db import SessionLocal, init_db, engine
-from app.models.database import User, Base
-from passlib.context import CryptContext
 from datetime import datetime
+
+from passlib.context import CryptContext
+
+from app.db import SessionLocal, engine, init_db
+from app.models.database import Base, User
 
 logger = logging.getLogger(__name__)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")

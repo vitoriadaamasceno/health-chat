@@ -1,12 +1,12 @@
 """
 Document management endpoints
 """
-from fastapi import APIRouter, UploadFile, File, HTTPException, Query, Depends, Request
-from typing import List
 import logging
 from pathlib import Path
+from typing import List
 from uuid import uuid4
 
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -22,9 +22,9 @@ from app.repositories import UserRepository
 from app.services.chunking import process_pdf_bytes
 from app.services.rag_service import RAGService
 from app.utils.exceptions import (
+    DocumentProcessingError,
     FileSizeExceededError,
     InvalidFileTypeError,
-    DocumentProcessingError,
 )
 from app.utils.validators import FileValidation, validate_pdf_filename
 

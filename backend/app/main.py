@@ -1,20 +1,21 @@
 """
 Main FastAPI application with structured logging and database initialization
 """
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
-import logging
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
-from slowapi import _rate_limit_exceeded_handler
 
+from app.api import chat, documents, health
 from app.config import settings
-from app.api import health, documents, chat
-from app.rate_limit import limiter
-from app.utils.logging import setup_logging, get_logger
 from app.db import init_db
 from app.middleware import register_exception_handlers
+from app.rate_limit import limiter
+from app.utils.logging import get_logger, setup_logging
 
 # Setup structured logging
 setup_logging()

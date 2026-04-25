@@ -5,9 +5,9 @@ import logging
 import re
 from pathlib import Path
 from typing import List, Optional
+
 import chromadb
 import requests
-
 from openai import OpenAI
 
 from app.config import settings

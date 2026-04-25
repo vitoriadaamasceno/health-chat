@@ -2,10 +2,11 @@
 FastAPI dependencies for shared resources
 """
 from functools import lru_cache
-from fastapi import Depends, HTTPException, Header, status
-from sqlalchemy.orm import Session
-from typing import Optional, Generator
+from typing import Generator, Optional
+
 import jwt
+from fastapi import Depends, Header, HTTPException, status
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db as _get_db

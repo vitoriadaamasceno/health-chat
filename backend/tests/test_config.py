@@ -2,6 +2,7 @@
 Example unit tests for configuration module
 """
 import pytest
+
 from app.config import Settings
 
 

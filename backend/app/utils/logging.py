@@ -2,9 +2,10 @@
 Logging configuration with structlog and standard logging
 """
 import logging
-import structlog
 import sys
 from typing import Any
+
+import structlog
 from pythonjsonlogger import jsonlogger
 
 from app.config import settings
