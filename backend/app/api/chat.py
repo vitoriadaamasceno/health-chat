@@ -1,169 +1,165 @@
-"""
-Chat endpoints
-"""
-from fastapi import APIRouter, HTTPException, Depends
-from typing import Optional, List
-import logging
-import time
-import re
-from uuid import uuid4
+"""Chat endpoints."""
+import json
+from fastapi import APIRouter, HTTPException, Depends, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.dependencies import get_db
-from app.models.database import Document, DocumentChunk
+from app.dependencies import get_db, get_optional_current_user, get_rag_service
+from app.models.database import Conversation, Message
 from app.models.schemas import ChatRequest, ChatResponse
+from app.rate_limit import limiter
+from app.services.chat_service import ChatService
 from app.services.rag_service import RAGService
 
-logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _keyword_overlap_score(query: str, text: str) -> float:
-    query_terms = {term for term in re.findall(r"[a-zA-Z0-9áéíóúãõâêôç]+", query.lower()) if len(term) > 2}
-    if not query_terms:
-        return 0.0
-    text_terms = set(re.findall(r"[a-zA-Z0-9áéíóúãõâêôç]+", text.lower()))
-    overlap = len(query_terms.intersection(text_terms))
-    return overlap / max(1, len(query_terms))
-
-
-def _filter_sources_for_query(query: str, sources: List, top_k: int) -> List:
-    ranked = []
-    for source in sources:
-        lexical = _keyword_overlap_score(query, source.text_snippet)
-        blended = (0.6 * float(source.similarity_score)) + (0.4 * lexical)
-        if blended <= 0:
-            continue
-        source.similarity_score = blended
-        ranked.append((blended, source))
-
-    ranked.sort(key=lambda item: item[0], reverse=True)
-
-    filtered = []
-    seen = set()
-    for score, source in ranked:
-        normalized = re.sub(r"\s+", " ", source.text_snippet.strip().lower())
-        if normalized in seen:
-            continue
-        if score < 0.10:
-            continue
-        seen.add(normalized)
-        filtered.append(source)
-        if len(filtered) >= top_k:
-            break
-    return filtered
-
-
-def _retrieve_from_db(db: Session, query: str, top_k: int) -> List:
-    chunks = (
-        db.query(DocumentChunk, Document)
-        .join(Document, Document.id == DocumentChunk.document_id)
-        .filter(Document.is_indexed.is_(True))
-        .all()
-    )
-
-    ranked = []
-    for chunk, document in chunks:
-        score = _keyword_overlap_score(query, chunk.text)
-        if score > 0:
-            ranked.append((score, chunk, document))
-
-    ranked.sort(key=lambda item: item[0], reverse=True)
-    sources = []
-    for score, chunk, document in ranked[:top_k]:
-        from app.models.schemas import SourceReference
-
-        sources.append(
-            SourceReference(
-                document_name=document.filename,
-                page=chunk.page_number,
-                text_snippet=chunk.text[:500],
-                similarity_score=score,
-            )
-        )
-    return sources
-
-
 @router.post("/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest, db: Session = Depends(get_db)):
+@limiter.limit(f"{settings.chat_rate_limit_per_minute}/minute")
+async def chat(
+    request: Request,
+    chat_request: ChatRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_current_user),
+    rag_service: RAGService = Depends(get_rag_service),
+):
     """
     Send a message and get a RAG-based response.
-    
+
     Process:
     1. Receive user message
-    2. Generate embedding for the message
-    3. Search in ChromaDB for relevant chunks (top_k=5)
+    2. Generate embedding for the message (provider-agnostic)
+    3. Search in ChromaDB for relevant chunks (top_k from settings),
+       optionally scoped by ``document_id``.
     4. Format prompt with retrieved context
     5. Call OpenAI/Ollama LLM
     6. Extract sources and format response
-    
+
     Returns: Response with sources, confidence score, and processing time
     """
-    start_time = time.time()
-    conversation_id = request.conversation_id or str(uuid4())
-    rag_service = RAGService()
+    user_id = getattr(current_user, "id", None)
+    return await ChatService(rag_service=rag_service).handle_chat(chat_request, db, user_id=user_id)
 
-    try:
-        sources = await rag_service.retrieve_relevant_context(
-            query=request.message,
-            top_k=settings.retrieval_top_k,
-        )
-    except Exception as exc:
-        logger.warning("Failed to retrieve context from ChromaDB: %s", exc)
-        sources = []
 
-    if not sources:
-        sources = _retrieve_from_db(db, request.message, settings.retrieval_top_k)
+@router.post("/chat/stream")
+@limiter.limit(f"{settings.chat_rate_limit_per_minute}/minute")
+async def chat_stream(
+    request: Request,
+    chat_request: ChatRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_current_user),
+    rag_service: RAGService = Depends(get_rag_service),
+):
+    """Server-sent event (SSE) response for chat completion."""
+    user_id = getattr(current_user, "id", None)
+    service = ChatService(rag_service=rag_service)
+    result = await service.handle_chat(chat_request, db, user_id=user_id)
 
-    sources = _filter_sources_for_query(request.message, sources, settings.retrieval_top_k)
+    async def event_stream():
+        for token in result.response.split():
+            yield f"data: {json.dumps({'token': token})}\n\n"
+        yield f"data: {json.dumps({'done': True, 'conversation_id': result.conversation_id, 'confidence': result.confidence, 'processing_time_ms': result.processing_time_ms, 'sources': [source.model_dump() for source in result.sources]})}\n\n"
 
-    context: List[str] = [source.text_snippet for source in sources]
-    answer = await rag_service.generate_response(
-        query=request.message,
-        context=context,
-        use_ollama=bool(request.use_ollama),
-    )
-
-    normalized_answer = (answer or "").lower()
-    if "evidência insuficiente" in normalized_answer or "não encontrei evidência suficiente" in normalized_answer:
-        sources = []
-
-    confidence = 0.0
-    if sources:
-        confidence = sum(source.similarity_score for source in sources) / len(sources)
-
-    processing_time = (time.time() - start_time) * 1000
-
-    return ChatResponse(
-        conversation_id=conversation_id,
-        message=request.message,
-        response=answer,
-        sources=sources,
-        confidence=confidence,
-        processing_time_ms=processing_time
-    )
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
 @router.get("/conversations")
-async def list_conversations(skip: int = 0, limit: int = 10):
+async def list_conversations(
+    skip: int = 0,
+    limit: int = 10,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_current_user),
+):
     """List all conversations for current user."""
-    # TODO: Implement conversation listing
-    
-    return []
+    user_id = getattr(current_user, "id", None)
+    if not user_id:
+        return []
+    conversations = (
+        db.query(Conversation)
+        .filter(Conversation.user_id == user_id)
+        .order_by(Conversation.updated_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    response = []
+    for conv in conversations:
+        messages_count = db.query(Message).filter(Message.conversation_id == conv.id).count()
+        response.append(
+            {
+                "id": conv.id,
+                "title": conv.title,
+                "messages_count": messages_count,
+                "created_at": conv.created_at,
+                "updated_at": conv.updated_at,
+            }
+        )
+    return response
 
 
 @router.get("/conversations/{conversation_id}")
-async def get_conversation(conversation_id: str):
+async def get_conversation(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_current_user),
+):
     """Get conversation history with all messages and sources."""
-    # TODO: Implement conversation retrieval
-    
-    raise HTTPException(status_code=404, detail="Conversation not found")
+    user_id = getattr(current_user, "id", None)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    conversation = (
+        db.query(Conversation)
+        .filter(Conversation.id == conversation_id, Conversation.user_id == user_id)
+        .first()
+    )
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    messages = (
+        db.query(Message)
+        .filter(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.asc())
+        .all()
+    )
+    return {
+        "id": conversation.id,
+        "title": conversation.title,
+        "created_at": conversation.created_at,
+        "updated_at": conversation.updated_at,
+        "messages": [
+            {
+                "id": msg.id,
+                "role": msg.role,
+                "content": msg.content,
+                "processing_time_ms": msg.processing_time_ms,
+                "created_at": msg.created_at,
+            }
+            for msg in messages
+        ],
+    }
 
 
 @router.delete("/conversations/{conversation_id}")
-async def delete_conversation(conversation_id: str):
+async def delete_conversation(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_optional_current_user),
+):
     """Delete a conversation and all its messages."""
-    # TODO: Implement conversation deletion
-    
+    user_id = getattr(current_user, "id", None)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    conversation = (
+        db.query(Conversation)
+        .filter(Conversation.id == conversation_id, Conversation.user_id == user_id)
+        .first()
+    )
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    db.delete(conversation)
+    db.commit()
     return {"status": "deleted"}

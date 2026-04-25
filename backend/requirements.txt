@@ -20,6 +20,11 @@ langchain-community==0.0.20
 pymupdf==1.23.8
 pdfplumber==0.10.3
 
+# OCR fallback (used by app.services.chunking when PDF page has no embedded text)
+# Requires tesseract-ocr installed in the system (see Dockerfile).
+pytesseract==0.3.10
+pillow==10.2.0
+
 # LLM & Embeddings
 openai==1.10.0
 
@@ -49,3 +54,4 @@ python-dotenv==1.0.0
 # Utilities
 requests==2.31.0
 aiofiles==23.2.1
+slowapi==0.1.9

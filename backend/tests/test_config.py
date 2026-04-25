@@ -17,8 +17,8 @@ class TestSettings:
     def test_default_values(self):
         """Test default configuration values"""
         settings = Settings()
-        assert settings.chunk_size == 500
-        assert settings.chunk_overlap == 100
+        assert settings.chunk_size == 800
+        assert settings.chunk_overlap == 120
         assert settings.retrieval_top_k == 5
         assert settings.openai_temperature == 0.0
     

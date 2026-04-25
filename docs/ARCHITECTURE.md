@@ -1,292 +1,135 @@
-# Chatbot RAG - Documentação Técnica
+# Chatbot RAG - Arquitetura Técnica
 
-## 📋 Visão Geral
+## Visão geral
 
-Este é um **Chatbot inteligente de Vigilância em Saúde** baseado em RAG (Retrieval-Augmented Generation). 
+O sistema é um chatbot de vigilância em saúde orientado por evidências documentais. O backend executa um pipeline RAG híbrido, persistindo documentos, chunks, conversas e fontes. O frontend Streamlit atua como uma interface fina sobre a API FastAPI.
 
-### Problema que Resolve
-- Profissionais de saúde precisam consultar rapidamente documentos oficiais
-- Cidadãos têm dúvidas sobre sintomas e orientações de saúde
-- Repostas precisam ser baseadas **exclusivamente** em documentos validados
-- Rastreabilidade das fontes é essencial
+Objetivos centrais:
 
----
+- responder apenas com base no material indexado
+- manter rastreabilidade por documento, página e chunk
+- suportar conversa multi-turno com histórico persistido
+- oferecer operação local com Ollama e operação remota com OpenAI
 
-## 🏗️ Arquitetura
+## Camadas
 
-```
-┌─────────────────────────────────────────────────────┐
-│                    Frontend Streamlit               │
-│  (Chat UI, Upload, Gerenciamento de Documentos)    │
-└──────────────────┬──────────────────────────────────┘
-                   │ HTTP
-┌──────────────────▼──────────────────────────────────┐
-│                 FastAPI Backend                     │
-│  ┌────────────────────────────────────────────┐   │
-│  │          Document API Endpoints             │   │
-│  │  POST /upload, GET /list, DELETE /delete   │   │
-│  └────────────────────────────────────────────┘   │
-│  ┌────────────────────────────────────────────┐   │
-│  │           Chat API Endpoints                │   │
-│  │  POST /chat, GET /conversations             │   │
-│  └────────────────────────────────────────────┘   │
-│  ┌────────────────────────────────────────────┐   │
-│  │      RAG Service Core Logic                 │   │
-│  │  - Chunking & Embedding                     │   │
-│  │  - Vector Search                            │   │
-│  │  - LLM Response Generation                  │   │
-│  └────────────────────────────────────────────┘   │
-└──────────────────┬──────────────────────────────────┘
-     │             │             │
-     ▼             ▼             ▼
-  ┌─────┐    ┌──────────┐    ┌────────┐
-  │ SQL │    │ ChromaDB │    │ OpenAI/│
-  │ DB  │    │(Vector DB)    │ Ollama │
-  └─────┘    └──────────┘    └────────┘
-```
+### Frontend
 
----
+O frontend foi modularizado em `frontend/frontend_app`.
 
-## 🚀 Quick Start
+- `app.py`: composition root e sidebar
+- `state.py`: estado de sessão e reset de conversa
+- `features/chat.py`: fluxo de chat, inclusive consumo de SSE
+- `features/documents.py`: upload, listagem e exclusão de documentos
+- `services/api_client.py`: cliente HTTP isolado da UI
+- `ui/chat_presenters.py`: validação e renderização do formato estrito
 
-### 1. Clonar e Clonar Repositório
-```bash
-cd /Users/lucas.vasconcelos/Documents/Projetos/chatbot
-git init
-git add .
-git commit -m "Initial project setup"
-```
+### API FastAPI
 
-### 2. Configurar Variáveis de Ambiente
-```bash
-cp .env.example .env
-# Editar .env e adicionar chaves de API (OpenAI, etc)
-```
+As rotas funcionam como adaptadores finos.
 
-### 3. Iniciar com Docker
-```bash
-docker-compose up -d
-```
+- `api/chat.py`: `/chat`, `/chat/stream`, `/conversations`
+- `api/documents.py`: upload, listagem, leitura e exclusão de documentos
+- `api/health.py`: health check
 
-ou **Localmente** (sem Docker):
+Dependências relevantes:
 
-```bash
-# Backend
-cd backend
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+- `dependencies.py`: sessão de banco, usuário atual, RAG service singleton
+- `rate_limit.py`: instância compartilhada do `slowapi`
+- `main.py`: bootstrap da aplicação, middleware, lifespan e handlers
 
-# Frontend (novo terminal)
-cd frontend
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-streamlit run streamlit_app.py
-```
+### Serviços de aplicação
 
-### 4. Acessar
-- **Frontend**: http://localhost:8501
-- **Backend**: http://localhost:8000
-- **API Docs**: http://localhost:8000/docs
+#### ChatService
 
----
+Responsável por:
 
-## 📁 Estrutura do Projeto
+- sanitização básica contra prompt injection
+- reescrita de pergunta com histórico recente
+- retrieval híbrido: vetorial no Chroma + lexical via Postgres full-text search
+- fusão por Reciprocal Rank Fusion
+- filtragem final por relevância e deduplicação
+- persistência de mensagens e fontes
+- injeção de citações inline na resposta final
 
-```
-chatbot/
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   │   ├── __init__.py
-│   │   │   ├── health.py          # Health check endpoints
-│   │   │   ├── documents.py       # Document upload/management
-│   │   │   └── chat.py            # Chat endpoints
-│   │   ├── models/
-│   │   │   ├── __init__.py
-│   │   │   ├── schemas.py         # Pydantic models (API contracts)
-│   │   │   └── database.py        # SQLAlchemy ORM models
-│   │   ├── services/
-│   │   │   ├── __init__.py
-│   │   │   └── rag_service.py     # RAG core logic
-│   │   ├── utils/
-│   │   │   └── __init__.py
-│   │   ├── __init__.py
-│   │   ├── config.py              # Environment configuration
-│   │   └── main.py                # FastAPI app entry point
-│   ├── tests/
-│   ├── Dockerfile
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── streamlit_app.py           # Main Streamlit app
-│   ├── Dockerfile
-│   └── requirements.txt
-│
-├── docs/
-│   ├── API.md                     # API documentation
-│   ├── ARCHITECTURE.md            # Architecture details
-│   └── DEPLOYMENT.md              # Deployment guide
-│
-├── docker-compose.yml
-├── .env.example
-├── instrucoes_backend.md          # Original requirements
-└── README.md
-```
+#### RAGService
 
----
+Responsável por:
 
-## 🔄 Fluxo de uma Requisição de Chat
+- integração com ChromaDB
+- geração de embeddings por provider configurável
+- carregamento de prompts versionados em `backend/app/prompts`
+- geração da resposta com OpenAI ou Ollama
+- armazenamento dos chunks com metadados de `document_id`, `chunk_index`, `page` e `user_id`
+- recuperação vetorial com filtro por documento e por usuário
 
-### 1️⃣ Upload de Documento
-```
-User selects PDF → Frontend sends to /documents/upload
-                → Backend extracts text with PyMuPDF
-                → Splits into chunks (500 tokens, 100 overlap)
-                → Generates embeddings (OpenAI/Ollama)
-                → Stores in ChromaDB + metadata in PostgreSQL
-                → Returns document_id
-```
+#### Chunking pipeline
 
-### 2️⃣ User asks a Question
-```
-User types message → Frontend sends to /chat
-                  → Backend generates embedding for query
-                  → Searches ChromaDB (top_k=5)
-                  → Retrieves relevant chunks + sources
-                  → Formats RAG prompt:
-                     "Context: [retrieved chunks]
-                      Question: [user query]
-                      Answer:"
-                  → Calls LLM (temperature=0)
-                  → Extracts sources from chunks
-                  → Returns response + sources
-                  → Frontend displays with citations
-```
+Responsável por:
 
-### 3️⃣ Storage in Conversation History
-```
-Response →stores in DB:
-- Message role, content, timestamp
-- Source references (document, page, snippet, score)
-- Processing time
-→ User can review conversation history
-```
+- extrair texto de PDFs com PyMuPDF
+- aplicar OCR fallback com Tesseract quando a página não contém texto útil
+- dividir texto com `RecursiveCharacterTextSplitter` usando overlap
+- preservar metadados de página por chunk
 
----
+#### Embedding providers
 
-## 🔐 Segurança (RNF06)
+Implementados em `backend/app/services/embeddings.py`:
 
-- [ ] API keys in `.env` (never commit)
-- [ ] Database encryption at rest (PostgreSQL pgcrypto)
-- [ ] HTTPS in production
-- [ ] Input validation (file type, size)
-- [ ] Rate limiting per user
-- [ ] JWT authentication (pending)
+- OpenAI embeddings para produção
+- Ollama embeddings para ambiente local
+- Hash embedding determinístico para fallback de desenvolvimento/teste
+- cache LRU em memória para reduzir custo e latência
 
----
+## Persistência
 
-## 📊 Requisitos de Desempenho (RNF01)
+### PostgreSQL
 
-Target: **< 10 segundos** por resposta
+Armazena entidades transacionais e serve como camada lexical.
 
-Breakdown (teórico):
-- Embedding geração: ~500ms
-- Vector search: ~200ms
-- LLM inference: ~5000ms
-- Data retrieval/formatting: ~1000ms
-- **Total: ~6.7 segundos** ✅
+- `documents`: metadados e vínculo com usuário
+- `document_chunks`: texto, página e índice de chunk
+- `conversations`: contexto conversacional por usuário
+- `messages` e `message_sources`: histórico e rastreabilidade de resposta
 
-Otimizações possíveis:
-- Cache de embeddings
-- Batch processing
-- Async operations
-- Model quantization
+Além disso, a busca lexical usa `to_tsvector('portuguese', text)` com índice GIN funcional para melhorar o full-text search.
 
----
+### ChromaDB
 
-## 🧪 Testes
+Armazena embeddings e metadados de retrieval. A coleção é versionada com base no provider e na versão de embedding configurada. Os metadados salvos por chunk incluem:
 
-```bash
-# Run all tests
-pytest backend/tests -v
+- `document_id`
+- `document_name`
+- `chunk_index`
+- `page`
+- `embedding_version`
+- `embedding_provider`
+- `user_id` quando houver autenticação
 
-# Run with coverage
-pytest backend/tests --cov=app --cov-report=html
+## Fluxo principal de chat
 
-# Run specific test
-pytest backend/tests/test_rag_service.py -v
-```
+1. Frontend envia pergunta para `/chat` ou `/chat/stream`.
+2. `ChatService` aplica guardrails básicos e carrega o histórico recente.
+3. `RAGService.rewrite_query` transforma perguntas anafóricas em consulta auto-contida.
+4. Retrieval vetorial no Chroma é executado com filtros por documento e usuário.
+5. Retrieval lexical no Postgres full-text search é executado em paralelo lógico.
+6. Os resultados são fundidos por RRF e refinados por score lexical.
+7. `RAGService.generate_response` monta prompt versionado e chama OpenAI ou Ollama.
+8. A resposta recebe citações inline e gera `sources`, `confidence` e `processing_time_ms`.
+9. Quando autenticado, o histórico é persistido em `messages` e `message_sources`.
+10. No endpoint SSE, os tokens são enviados incrementalmente e o evento final inclui metadados consolidados.
 
----
+## Segurança e operação
 
-## 📝 Próximos Passos (MVP)
+- Auth JWT Bearer suportada por `dependencies.py`
+- Modo opcional sem autenticação para uso local
+- Rate limiting em upload e chat
+- Guardrails simples para prompt injection
+- Avaliação local com golden set em `backend/evaluation`
+- Fluxo opcional de LangGraph mantido como scaffold com fallback sequencial devido restrição de dependências
 
-### Fase 1: Core RAG (1-2 sprints)
-- [x] Project structure
-- [ ] Database setup & migrations
-- [ ] PDF processing (PyMuPDF)
-- [ ] ChromaDB integration
-- [ ] Basic embeddings (OpenAI)
-- [ ] Vector search
+## Decisões de projeto
 
-### Fase 2: LLM Integration (1 sprint)
-- [ ] OpenAI/Ollama connection
-- [ ] Prompt engineering
-- [ ] Response formatting with sources
-- [ ] Anti-hallucination mechanisms
-
-### Fase 3: UI & Polish (1 sprint)
-- [ ] Streamlit UI refinement
-- [ ] Conversation history UI
-- [ ] Error handling
-- [ ] Loading states
-
-### Fase 4: Testing & DevOps (1 sprint)
-- [ ] Unit tests
-- [ ] Integration tests
-- [ ] Load testing
-- [ ] CI/CD pipeline
-- [ ] Docker optimization
-
----
-
-## 🆘 Troubleshooting
-
-### Docker containers not starting?
-```bash
-docker-compose logs -f backend
-docker-compose logs -f chroma
-```
-
-### ChromaDB connection error?
-- Verify ChromaDB is running: `curl http://localhost:8000/healthz`
-- Check ChromaDB logs: `docker logs chatbot-chroma`
-
-### OpenAI API key issues?
-- Verify in `.env`: `OPENAI_API_KEY=sk-...`
-- Test: `python -c "import openai; print(openai.__version__)"`
-
-### Slow responses?
-- Check database query performance
-- Monitor vector search times
-- Profile LLM inference time
-
----
-
-## 📚 Referências
-
-- [FastAPI Docs](https://fastapi.tiangolo.com/)
-- [Streamlit Docs](https://docs.streamlit.io/)
-- [LangChain RAG](https://docs.langchain.com/use_cases/question_answering)
-- [ChromaDB](https://docs.trychroma.com/)
-- [SQLAlchemy](https://docs.sqlalchemy.org/)
-
----
-
-## 📄 Licença
-
-[Definir após escolher licença do projeto]
-
+- LangChain é usado de forma pontual para chunking, não para chains monolíticas.
+- LangGraph não está no runtime principal por incompatibilidade de dependência com a versão atual do stack LangChain; o projeto mantém um scaffold desacoplado.
+- O retrieval híbrido prioriza simplicidade operacional: ChromaDB + Postgres, sem dependência adicional de OpenSearch ou Qdrant.

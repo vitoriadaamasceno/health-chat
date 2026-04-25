@@ -7,6 +7,8 @@ RUN apt-get update && apt-get install -y \
     gcc \
     curl \
     netcat-traditional \
+    tesseract-ocr \
+    tesseract-ocr-por \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies

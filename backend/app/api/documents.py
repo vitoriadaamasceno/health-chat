@@ -1,20 +1,21 @@
 """
 Document management endpoints
 """
-from fastapi import APIRouter, UploadFile, File, HTTPException, Query, Depends
+from fastapi import APIRouter, UploadFile, File, HTTPException, Query, Depends, Request
 from typing import List
 import logging
 from pathlib import Path
 from uuid import uuid4
 
-import fitz
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.dependencies import get_db
+from app.dependencies import get_db, get_rag_service
 from app.models.database import Document, DocumentChunk, User
 from app.models.schemas import DocumentResponse, DocumentUploadResponse, DocumentUploadStage
+from app.rate_limit import limiter
 from app.repositories import UserRepository
+from app.services.chunking import process_pdf_bytes
 from app.services.rag_service import RAGService
 from app.utils.exceptions import FileSizeExceededError, InvalidFileTypeError, DocumentProcessingError
 from app.utils.validators import FileValidation, validate_pdf_filename
@@ -33,18 +34,14 @@ def _get_active_user(db: Session):
     return db.query(User).first()
 
 
-def _split_text(text: str, chunk_size: int = 500) -> List[str]:
-    normalized = " ".join(text.split())
-    if not normalized:
-        return []
-    return [normalized[i : i + chunk_size] for i in range(0, len(normalized), chunk_size)]
-
-
 @router.post("/documents/upload", response_model=DocumentUploadResponse)
+@limiter.limit(f"{settings.upload_rate_limit_per_minute}/minute")
 async def upload_document(
+    request: Request,
     file: UploadFile = File(...),
     description: str = Query(None),
     db: Session = Depends(get_db),
+    rag_service: RAGService = Depends(get_rag_service),
 ):
     """
     Upload a PDF document for indexing.
@@ -97,19 +94,15 @@ async def upload_document(
 
         pages = 0
         chunks: List[dict] = []
-        with fitz.open(stream=file_bytes, filetype="pdf") as pdf_document:
-            pages = len(pdf_document)
-            for page_number, page in enumerate(pdf_document, start=1):
-                page_text = page.get_text("text") or ""
-                page_chunks = _split_text(page_text)
-                for chunk_index, chunk_text in enumerate(page_chunks):
-                    chunks.append(
-                        {
-                            "chunk_index": len(chunks),
-                            "text": chunk_text,
-                            "page_number": page_number,
-                        }
-                    )
+        try:
+            chunks, pages = process_pdf_bytes(file_bytes)
+        except Exception as extract_error:
+            logger.error(
+                "PDF processing failed | filename=%s error=%s",
+                original_name,
+                str(extract_error),
+            )
+            raise DocumentProcessingError(f"Falha ao processar PDF: {extract_error}")
 
         document = Document(
             user_id=user.id,
@@ -143,11 +136,11 @@ async def upload_document(
                 )
             )
             try:
-                rag_service = RAGService()
                 indexed_chunks = await rag_service.embed_and_store_document(
                     document_id=document.id,
                     chunks=chunks,
                     document_name=original_name,
+                    user_id=user.id,
                 )
                 document.is_indexed = True
                 db.add(document)
@@ -250,7 +243,11 @@ async def get_document(document_id: str, db: Session = Depends(get_db)):
 
 
 @router.delete("/documents/{document_id}")
-async def delete_document(document_id: str, db: Session = Depends(get_db)):
+async def delete_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    rag_service: RAGService = Depends(get_rag_service),
+):
     """
     Delete a document and remove from vector DB.
     
@@ -268,9 +265,7 @@ async def delete_document(document_id: str, db: Session = Depends(get_db)):
 
     rag_delete_warning = None
     try:
-        rag_service = RAGService()
-        if rag_service.collection is not None:
-            rag_service.collection.delete(where={"document_id": document_id})
+        await rag_service.delete_document_chunks(document_id)
     except Exception as exc:
         rag_delete_warning = f"Falha ao remover embeddings no ChromaDB: {exc}"
         logger.warning("Failed to delete document embeddings | document_id=%s error=%s", document_id, str(exc))

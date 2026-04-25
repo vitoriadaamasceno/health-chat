@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     secret_key: str = "your-secret-key-change-in-production"
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    auth_enabled: bool = False
     
     # OpenAI
     openai_api_key: Optional[str] = None
@@ -30,7 +31,33 @@ class Settings(BaseSettings):
     # Ollama
     ollama_base_url: str = "http://ollama:11434"
     ollama_model: str = "llama3.2:1b"
+    ollama_embedding_model: str = "nomic-embed-text"
     use_ollama: bool = True
+
+    # Embeddings
+    # auto -> OpenAI if key, else Ollama, else hash fallback (no semantics)
+    embedding_provider: str = "auto"  # auto | openai | ollama | hash
+    embedding_version: str = "v1"  # bump to force re-index after provider/model change
+    hash_embedding_dim: int = 256
+    embedding_cache_size: int = 2048
+
+    # OCR (fallback for scanned PDFs)
+    enable_ocr: bool = True
+    ocr_language: str = "por+eng"
+
+    # Retrieval quality (Phase 2)
+    hybrid_alpha: float = 0.65  # weight for vector score in hybrid score
+    query_rewrite_enabled: bool = True
+    strict_mode_default: bool = False
+    reranker_enabled: bool = False
+    reranker_model: str = "BAAI/bge-reranker-base"
+
+    # LangGraph orchestration (Phase 4, optional)
+    use_langgraph: bool = False
+
+    # API runtime limits (Phase 5)
+    chat_rate_limit_per_minute: int = 30
+    upload_rate_limit_per_minute: int = 10
     
     # ChromaDB
     chromadb_storage_path: str = "./chroma_data"
@@ -79,8 +106,8 @@ class Settings(BaseSettings):
     cors_max_age: int = 600  # 10 minutes cache
     
     # RAG Settings
-    chunk_size: int = 500
-    chunk_overlap: int = 100
+    chunk_size: int = 800
+    chunk_overlap: int = 120
     retrieval_top_k: int = 5
     min_similarity_score: float = 0.5
     

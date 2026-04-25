@@ -1,143 +1,131 @@
 # API Specification - Chatbot RAG
 
 ## Base URL
-```
+
+```text
 http://localhost:8000/api
 ```
 
----
+## Convenções
 
-## Health Check
+- Autenticação JWT Bearer é suportada e opcional em parte dos fluxos. Quando presente, o backend isola documentos, conversas e recuperação vetorial por `user_id`.
+- Rate limiting é aplicado em `POST /chat`, `POST /chat/stream` e `POST /documents/upload` via `slowapi`.
+- O fluxo de chat usa retrieval híbrido: busca vetorial no ChromaDB + busca lexical com Postgres full-text search, mescladas por Reciprocal Rank Fusion.
+- Geração de resposta pode usar OpenAI ou Ollama. Embeddings podem usar OpenAI, Ollama ou hash embedding para fallback local.
+
+## Health
 
 ### GET /health
-Health status of application and dependencies.
 
-**Response:**
+Verifica saúde da aplicação e conectividade com dependências.
+
+Resposta exemplo:
+
 ```json
 {
   "status": "healthy",
   "database": "connected",
-  "vectordb": "connected",
-  "llm": "available",
-  "timestamp": "2026-04-18T10:30:00Z"
+  "chromadb": "connected",
+  "llm": "connected",
+  "timestamp": "2026-04-25T15:30:00Z"
 }
 ```
 
-**Status Codes:**
-- `200`: All systems operational
-- `503`: Service unavailable
+Status codes:
 
----
+- `200`: aplicação pronta
+- `503`: alguma dependência crítica indisponível
 
 ## Documents
 
 ### POST /documents/upload
-Upload a PDF for indexing.
 
-**Request:**
+Faz upload de um PDF, extrai texto com PyMuPDF, aplica OCR fallback quando necessário, gera chunks com overlap, persiste os chunks no Postgres e indexa no ChromaDB.
+
+Request:
+
 ```bash
-curl -X POST "http://localhost:8000/api/documents/upload" \
+curl -X POST "http://localhost:8000/api/documents/upload?description=Fluxo%20de%20notificacao" \
   -H "Authorization: Bearer {token}" \
-  -F "file=@document.pdf" \
-  -F "description=Protocol for COVID-19"
+  -F "file=@documento.pdf"
 ```
 
-**Parameters:**
-- `file` (form-data, required): PDF file
-- `description` (query, optional): Document description
+Parâmetros:
 
-**Response:**
+- `file` (multipart/form-data, obrigatório): arquivo PDF
+- `description` (query string, opcional): descrição do documento
+
+Resposta exemplo:
+
 ```json
 {
-  "id": "doc-123",
-  "filename": "document.pdf",
-  "status": "processing",
-  "message": "Document uploaded successfully"
+  "document": {
+    "id": "doc-123",
+    "filename": "documento.pdf",
+    "description": "Fluxo de notificacao",
+    "file_size": 2048000,
+    "pages": 18,
+    "is_indexed": true,
+    "created_at": "2026-04-25T15:30:00Z",
+    "updated_at": "2026-04-25T15:30:02Z"
+  },
+  "stages": [
+    {"step": "received", "status": "success", "message": "Arquivo recebido pelo backend"},
+    {"step": "saved_file", "status": "success", "message": "Arquivo salvo no disco com sucesso"},
+    {"step": "saved_db", "status": "success", "message": "Documento e chunks salvos no banco com sucesso"},
+    {"step": "indexed", "status": "success", "message": "Documento indexado no banco e no ChromaDB com 42 chunks"}
+  ]
 }
 ```
 
-**Status Codes:**
-- `200`: Successful upload
-- `400`: Invalid file format or size > 50MB
-- `401`: Unauthorized
-- `413`: Payload too large
+Status codes:
 
----
+- `200`: upload concluído
+- `400`: PDF inválido ou erro de processamento
+- `401`: token inválido quando auth estiver exigida
+- `413`: arquivo excede o limite configurado
+- `429`: rate limit excedido
 
 ### GET /documents
-List all documents for authenticated user.
 
-**Request:**
+Lista os documentos persistidos no banco.
+
 ```bash
-curl -X GET "http://localhost:8000/api/documents?skip=0&limit=10" \
-  -H "Authorization: Bearer {token}"
+curl -X GET "http://localhost:8000/api/documents?skip=0&limit=10"
 ```
 
-**Query Parameters:**
-- `skip` (int, default=0): Pagination offset
-- `limit` (int, default=10): Items per page
+Parâmetros de query:
 
-**Response:**
+- `skip` (int, padrão `0`)
+- `limit` (int, padrão `10`)
+
+Resposta exemplo:
+
 ```json
 [
   {
     "id": "doc-123",
-    "filename": "protocol.pdf",
+    "filename": "protocolo.pdf",
     "description": "COVID-19 guidelines",
     "file_size": 2048000,
     "pages": 45,
-    "created_at": "2026-04-18T10:00:00Z",
-    "updated_at": "2026-04-18T10:00:00Z"
+    "is_indexed": true,
+    "created_at": "2026-04-25T10:00:00Z",
+    "updated_at": "2026-04-25T10:00:02Z"
   }
 ]
 ```
 
-**Status Codes:**
-- `200`: Success
-- `401`: Unauthorized
-
----
-
 ### GET /documents/{document_id}
-Get details of a specific document.
 
-**Request:**
-```bash
-curl -X GET "http://localhost:8000/api/documents/doc-123" \
-  -H "Authorization: Bearer {token}"
-```
-
-**Response:**
-```json
-{
-  "id": "doc-123",
-  "filename": "protocol.pdf",
-  "description": "COVID-19 guidelines",
-  "file_size": 2048000,
-  "pages": 45,
-  "is_indexed": true,
-  "created_at": "2026-04-18T10:00:00Z",
-  "updated_at": "2026-04-18T10:00:00Z"
-}
-```
-
-**Status Codes:**
-- `200`: Success
-- `404`: Document not found
-- `401`: Unauthorized
-
----
+Retorna os metadados de um documento específico.
 
 ### DELETE /documents/{document_id}
-Delete a document and remove from vector DB.
 
-**Request:**
-```bash
-curl -X DELETE "http://localhost:8000/api/documents/doc-123" \
-  -H "Authorization: Bearer {token}"
-```
+Remove documento do Postgres e seus chunks do ChromaDB.
 
-**Response:**
+Resposta exemplo:
+
 ```json
 {
   "status": "deleted",
@@ -145,220 +133,112 @@ curl -X DELETE "http://localhost:8000/api/documents/doc-123" \
 }
 ```
 
-**Status Codes:**
-- `200`: Success
-- `404`: Document not found
-- `401`: Unauthorized
-
----
-
 ## Chat
 
 ### POST /chat
-Send a message and receive RAG-based response.
 
-**Request:**
-```bash
-curl -X POST "http://localhost:8000/api/chat" \
-  -H "Authorization: Bearer {token}" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "message": "Quais são os sintomas de COVID-19?",
-    "conversation_id": "conv-123",
-    "use_ollama": false
-  }'
+Executa o fluxo completo de chat síncrono.
+
+Body:
+
+```json
+{
+  "message": "Quais sao os sinais de alerta?",
+  "conversation_id": "conv-123",
+  "document_id": "doc-123",
+  "use_ollama": true,
+  "strict_mode": true,
+  "stream": false
+}
 ```
 
-**Body Parameters:**
-- `message` (string, required): User question (max 5000 chars)
-- `conversation_id` (string, optional): Existing conversation ID
-- `use_ollama` (boolean, optional, default=false): Use local Ollama instead of OpenAI
+Campos do body:
 
-**Response:**
+- `message` (string, obrigatório): pergunta do usuário
+- `conversation_id` (string, opcional): continua uma conversa existente
+- `document_id` (string, opcional): restringe retrieval a um documento
+- `use_ollama` (boolean, opcional): força uso do Ollama para geração
+- `strict_mode` (boolean, opcional): força resposta no formato estrito validado por evidência
+- `stream` (boolean, opcional): compatibilidade de payload; o stream efetivo é feito pelo endpoint SSE
+
+Resposta exemplo:
+
 ```json
 {
   "conversation_id": "conv-123",
-  "message": "Quais são os sintomas de COVID-19?",
-  "response": "De acordo com os documentos de vigilância sanitária...",
+  "message": "Quais sao os sinais de alerta?",
+  "response": "- Saturacao baixa exige atencao imediata | Evidência: \"saturacao de oxigenio abaixo de 95%\" [doc:protocolo.pdf p.12 chunk:4]",
   "sources": [
     {
-      "document_name": "protocol.pdf",
+      "document_name": "protocolo.pdf",
       "page": 12,
-      "text_snippet": "Os sintomas comuns incluem...",
-      "similarity_score": 0.92
+      "text_snippet": "saturacao de oxigenio abaixo de 95%...",
+      "similarity_score": 0.83,
+      "document_id": "doc-123",
+      "chunk_index": 4
     }
   ],
-  "confidence": 0.89,
-  "processing_time_ms": 3240
+  "confidence": 0.81,
+  "processing_time_ms": 1840
 }
 ```
 
-**Response Fields:**
-- `confidence`: Overall confidence score (0.0-1.0)
-- `sources`: Array of referenced document chunks
-- `processing_time_ms`: Time to generate response
+### POST /chat/stream
 
-**Status Codes:**
-- `200`: Success
-- `400`: Invalid message format
-- `401`: Unauthorized
-- `503`: LLM service unavailable
+Mesmo contrato de entrada do `/chat`, mas responde como `text/event-stream`.
 
----
+Eventos emitidos:
+
+- `data: {"token": "texto"}`: token incremental
+- `data: {"done": true, "conversation_id": "...", "confidence": 0.8, "processing_time_ms": 1200, "sources": [...]}`: metadados finais
+
+Exemplo:
+
+```bash
+curl -N -X POST "http://localhost:8000/api/chat/stream" \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Quais sao os sintomas?","use_ollama":true}'
+```
 
 ### GET /conversations
-List all conversations for authenticated user.
 
-**Request:**
-```bash
-curl -X GET "http://localhost:8000/api/conversations?skip=0&limit=10" \
-  -H "Authorization: Bearer {token}"
-```
-
-**Query Parameters:**
-- `skip` (int, default=0): Pagination offset
-- `limit` (int, default=10): Items per page
-
-**Response:**
-```json
-[
-  {
-    "id": "conv-123",
-    "title": "COVID-19 Symptoms",
-    "messages_count": 5,
-    "created_at": "2026-04-18T09:00:00Z",
-    "updated_at": "2026-04-18T10:30:00Z"
-  }
-]
-```
-
-**Status Codes:**
-- `200`: Success
-- `401`: Unauthorized
-
----
+Lista conversas do usuário autenticado. Sem usuário autenticado, retorna lista vazia.
 
 ### GET /conversations/{conversation_id}
-Get full conversation history with all messages and sources.
 
-**Request:**
-```bash
-curl -X GET "http://localhost:8000/api/conversations/conv-123" \
-  -H "Authorization: Bearer {token}"
-```
-
-**Response:**
-```json
-{
-  "id": "conv-123",
-  "title": "COVID-19 Discussion",
-  "created_at": "2026-04-18T09:00:00Z",
-  "messages": [
-    {
-      "role": "user",
-      "content": "Quais são os sintomas?",
-      "created_at": "2026-04-18T09:00:00Z"
-    },
-    {
-      "role": "assistant",
-      "content": "De acordo com os documentos...",
-      "sources": [
-        {
-          "document_name": "protocol.pdf",
-          "page": 12,
-          "text_snippet": "...",
-          "similarity_score": 0.92
-        }
-      ],
-      "created_at": "2026-04-18T09:00:05Z"
-    }
-  ]
-}
-```
-
-**Status Codes:**
-- `200`: Success
-- `404`: Conversation not found
-- `401`: Unauthorized
-
----
+Retorna histórico completo da conversa, incluindo mensagens e fontes persistidas.
 
 ### DELETE /conversations/{conversation_id}
-Delete a conversation and all its messages.
 
-**Request:**
-```bash
-curl -X DELETE "http://localhost:8000/api/conversations/conv-123" \
-  -H "Authorization: Bearer {token}"
-```
+Remove a conversa e todas as mensagens associadas.
 
-**Response:**
-```json
-{
-  "status": "deleted",
-  "message": "Conversation and all messages removed"
-}
-```
-
-**Status Codes:**
-- `200`: Success
-- `404`: Conversation not found
-- `401`: Unauthorized
-
----
-
-## Error Response Format
-
-All error responses follow this format:
+## Modelo de resposta de fontes
 
 ```json
 {
-  "detail": "Error message describing what went wrong",
-  "error_code": "INVALID_REQUEST",
-  "timestamp": "2026-04-18T10:30:00Z"
+  "document_name": "protocolo.pdf",
+  "page": 12,
+  "text_snippet": "trecho utilizado na resposta",
+  "similarity_score": 0.83,
+  "document_id": "doc-123",
+  "chunk_index": 4
 }
 ```
 
-**Common Error Codes:**
-- `INVALID_REQUEST`: Malformed request
-- `UNAUTHORIZED`: Missing or invalid auth token
-- `NOT_FOUND`: Resource not found
-- `FILE_TOO_LARGE`: Uploaded file exceeds 50MB
-- `INVALID_FILE_TYPE`: File is not PDF
-- `VECTOR_DB_ERROR`: ChromaDB connection issue
-- `LLM_ERROR`: OpenAI/Ollama API error
-- `RATE_LIMIT_EXCEEDED`: Too many requests
+## Erros
 
----
+Formato base:
 
-## Authentication (TODO)
-
-Currently endpoints are open. Future implementation:
-
-```bash
-# Get access token
-curl -X POST "http://localhost:8000/api/auth/token" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "username=user@example.com&password=password"
-
-# Use token in subsequent requests
-curl -X GET "http://localhost:8000/api/documents" \
-  -H "Authorization: Bearer {access_token}"
+```json
+{
+  "detail": "Mensagem de erro"
+}
 ```
 
----
+Erros comuns:
 
-## Rate Limiting (TODO)
-
-Recommended limits:
-- Document uploads: 10 per hour per user
-- Chat messages: 100 per hour per user
-- API calls: 1000 per hour per user
-
-Header response:
-```
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 95
-X-RateLimit-Reset: 1713447000
-```
-
+- `400`: entrada inválida ou falha de processamento do documento
+- `401`: token inválido ou ausente em fluxo protegido
+- `404`: documento ou conversa inexistente
+- `429`: limite de taxa excedido
+- `503`: indisponibilidade do modelo de linguagem ou da camada vetorial

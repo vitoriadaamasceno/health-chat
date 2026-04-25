@@ -54,6 +54,12 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=5000)
     conversation_id: Optional[str] = None
     use_ollama: Optional[bool] = False
+    strict_mode: Optional[bool] = None
+    stream: Optional[bool] = False
+    document_id: Optional[str] = Field(
+        default=None,
+        description="If provided, restricts retrieval to chunks of this document.",
+    )
 
 
 class SourceReference(BaseModel):
@@ -62,6 +68,8 @@ class SourceReference(BaseModel):
     page: int
     text_snippet: str
     similarity_score: float
+    document_id: Optional[str] = None
+    chunk_index: Optional[int] = None
 
 
 class ChatResponse(BaseModel):
@@ -72,6 +80,8 @@ class ChatResponse(BaseModel):
     sources: List[SourceReference]
     confidence: float
     processing_time_ms: float
+    llm_provider: Optional[str] = None
+    llm_fallback_reason: Optional[str] = None
 
 
 # ===== Conversation Models =====

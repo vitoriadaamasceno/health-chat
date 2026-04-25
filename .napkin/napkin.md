@@ -1,0 +1,53 @@
+# Napkin Runbook — chatbot RAG (Vigilância em Saúde)
+
+## Curation Rules
+- Reordenar por importância a cada leitura.
+- Manter apenas itens recorrentes e de alto sinal.
+- Máximo de 10 itens por categoria.
+- Toda entrada: `[YYYY-MM-DD]` + título + linha `Do instead:`.
+
+## Execution & Validation (Highest Priority)
+1. **[2026-04-25] Sempre rodar testes/lint via Docker compose, não venv local**
+   Do instead: `docker compose run --rm --entrypoint "" -v "$PWD/backend/tests:/app/tests" -v "$PWD/backend/pytest.ini:/app/pytest.ini" -e PYTHONPATH=/app backend pytest -q -m "not e2e"`.
+2. **[2026-04-25] Antes de qualquer `docker compose up`, garantir `.env`**
+   Do instead: `[ -f .env ] || cp .env.example .env` e só então `docker compose up -d --build`.
+3. **[2026-04-25] Lint bloqueante do CI usa subset de flake8 + black --check**
+   Do instead: `docker compose run --rm --entrypoint "" backend sh -c "cd /app && flake8 . --select=E9,F63,F7,F82 && black --check app tests"`.
+4. **[2026-04-25] Rodar eval golden set após mexer em RAG**
+   Do instead: `docker compose run --rm --entrypoint "" backend python -m evaluation.run_local_eval`.
+
+## RAG Pipeline Guardrails
+1. **[2026-04-25] Mudou provider/modelo/dimensão de embedding ⇒ bump `embedding_version`**
+   Do instead: editar `embedding_version` em `backend/app/config.py` para invalidar a coleção antiga do Chroma (nome inclui a versão).
+2. **[2026-04-25] Não remover nenhuma das 3 fontes do retrieval híbrido sem ADR**
+   Do instead: vetorial (Chroma) + FTS Postgres + fallback lexical permanecem; reranking via RRF + `SourceFilter` (ver ADR 0001).
+3. **[2026-04-25] Prompts ficam em `backend/app/prompts/*.md`, não hardcoded**
+   Do instead: editar o template `.md`; o `_load_prompt(name)` lê em runtime.
+4. **[2026-04-25] Resposta "Evidência insuficiente" é canônica**
+   Do instead: não suprima a string — `Guardrails.is_insufficient_evidence` depende dela para limpar `sources`.
+
+## Test Stability & Patterns
+1. **[2026-04-25] E2E é opt-in; CI roda só em push `main` / dispatch / PR com label `run-e2e`**
+   Do instead: tocou pipeline RAG ⇒ adicione a label `run-e2e` no PR ou rode local com `RUN_E2E=1`.
+2. **[2026-04-25] CI não tem container Chroma — código deve degradar**
+   Do instead: novos call-sites de Chroma usam try/except + log.warning + fallback DB-only (já implementado no `RAGService.__init__`).
+3. **[2026-04-25] Fixtures reutilizáveis ficam em `backend/tests/conftest.py`**
+   Do instead: use `sample_chunks`, `sample_query`, `sample_document_metadata` em vez de redefinir.
+
+## Shell & Command Reliability
+1. **[2026-04-25] Postgres compose expõe 5433 no host, 5432 dentro da rede**
+   Do instead: do host use `localhost:5433`; do container backend use `postgres:5432`.
+2. **[2026-04-25] Imagem `ollama/ollama` não tem `curl` — healthcheck via `ollama list`**
+   Do instead: para verificar liveness use `docker exec chatbot-ollama ollama list`.
+3. **[2026-04-25] Modelo Ollama precisa pull explícito na primeira execução**
+   Do instead: `docker exec -it chatbot-ollama ollama pull llama3.2:1b` (modelo leve para dev).
+4. **[2026-04-25] Backend em restart loop ⇒ quase sempre é syntax error em `app/config.py`**
+   Do instead: `docker logs chatbot-backend --tail 200` e inspecionar traceback.
+
+## User Directives
+1. **[2026-04-25] Antes de finalizar qualquer mudança: rodar CI/CD local + decidir E2E + atualizar /docs + atualizar napkin**
+   Do instead: seguir [`.github/instructions/workflow-checklist.instructions.md`](../.github/instructions/workflow-checklist.instructions.md) na ordem (lint+pytest+eval ⇒ E2E se tocou RAG/API/compose ⇒ ADR/DESIGN ⇒ napkin ⇒ workflows verdes).
+2. **[2026-04-25] Documentação, comentários e mensagens de commit em pt-BR**
+   Do instead: identificadores de código em inglês; tudo o mais em português brasileiro.
+3. **[2026-04-25] Aplicar boas práticas CI/CD ao mexer em workflows**
+   Do instead: usar `concurrency` cancelável, `timeout-minutes`, jobs gateados por evento/label, coleta de artifacts em `failure()`, teardown em `always()`.
