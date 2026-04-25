@@ -39,7 +39,9 @@ async def chat(
     Returns: Response with sources, confidence score, and processing time
     """
     user_id = getattr(current_user, "id", None)
-    return await ChatService(rag_service=rag_service).handle_chat(chat_request, db, user_id=user_id)
+    return await ChatService(rag_service=rag_service).handle_chat(
+        chat_request, db, user_id=user_id
+    )
 
 
 @router.post("/chat/stream")
@@ -85,7 +87,9 @@ async def list_conversations(
     )
     response = []
     for conv in conversations:
-        messages_count = db.query(Message).filter(Message.conversation_id == conv.id).count()
+        messages_count = (
+            db.query(Message).filter(Message.conversation_id == conv.id).count()
+        )
         response.append(
             {
                 "id": conv.id,

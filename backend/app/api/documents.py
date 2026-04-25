@@ -12,12 +12,20 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.dependencies import get_db, get_rag_service
 from app.models.database import Document, DocumentChunk, User
-from app.models.schemas import DocumentResponse, DocumentUploadResponse, DocumentUploadStage
+from app.models.schemas import (
+    DocumentResponse,
+    DocumentUploadResponse,
+    DocumentUploadStage,
+)
 from app.rate_limit import limiter
 from app.repositories import UserRepository
 from app.services.chunking import process_pdf_bytes
 from app.services.rag_service import RAGService
-from app.utils.exceptions import FileSizeExceededError, InvalidFileTypeError, DocumentProcessingError
+from app.utils.exceptions import (
+    FileSizeExceededError,
+    InvalidFileTypeError,
+    DocumentProcessingError,
+)
 from app.utils.validators import FileValidation, validate_pdf_filename
 
 logger = logging.getLogger(__name__)
@@ -45,12 +53,12 @@ async def upload_document(
 ):
     """
     Upload a PDF document for indexing.
-    
+
     - Validates file format (PDF only)
     - Extracts text and creates chunks
     - Generates embeddings and stores in vector DB
     - Stores metadata in PostgreSQL
-    
+
     Returns: Document ID and processing status
     """
     if not file.filename:
@@ -73,7 +81,9 @@ async def upload_document(
         raise DocumentProcessingError("No active user found to associate document")
 
     stages = [
-        DocumentUploadStage(step="received", status="success", message="Arquivo recebido pelo backend"),
+        DocumentUploadStage(
+            step="received", status="success", message="Arquivo recebido pelo backend"
+        ),
     ]
 
     upload_dir = Path(settings.upload_directory)
@@ -199,7 +209,9 @@ async def upload_document(
 
         return DocumentUploadResponse(
             status="success" if indexed_status else "partial",
-            message="Documento processado com sucesso" if indexed_status else "Documento processado parcialmente",
+            message="Documento processado com sucesso"
+            if indexed_status
+            else "Documento processado parcialmente",
             document=document,
             stages=stages,
             indexed=indexed_status,
@@ -212,15 +224,19 @@ async def upload_document(
                 file_path.unlink()
             except OSError:
                 pass
-        logger.error("Document upload failed | filename=%s error=%s", original_name, str(exc))
+        logger.error(
+            "Document upload failed | filename=%s error=%s", original_name, str(exc)
+        )
         raise DocumentProcessingError(str(exc))
 
 
 @router.get("/documents", response_model=List[DocumentResponse])
-async def list_documents(skip: int = Query(0), limit: int = Query(10), db: Session = Depends(get_db)):
+async def list_documents(
+    skip: int = Query(0), limit: int = Query(10), db: Session = Depends(get_db)
+):
     """
     List all uploaded documents.
-    
+
     Supports pagination with skip and limit.
     """
     documents = (
@@ -250,7 +266,7 @@ async def delete_document(
 ):
     """
     Delete a document and remove from vector DB.
-    
+
     This will:
     - Delete from ChromaDB
     - Delete from PostgreSQL
@@ -268,21 +284,35 @@ async def delete_document(
         await rag_service.delete_document_chunks(document_id)
     except Exception as exc:
         rag_delete_warning = f"Falha ao remover embeddings no ChromaDB: {exc}"
-        logger.warning("Failed to delete document embeddings | document_id=%s error=%s", document_id, str(exc))
+        logger.warning(
+            "Failed to delete document embeddings | document_id=%s error=%s",
+            document_id,
+            str(exc),
+        )
 
     try:
         db.delete(document)
         db.commit()
     except Exception as exc:
         db.rollback()
-        logger.error("Failed to delete document from DB | document_id=%s error=%s", document_id, str(exc))
-        raise HTTPException(status_code=500, detail="Failed to delete document from database")
+        logger.error(
+            "Failed to delete document from DB | document_id=%s error=%s",
+            document_id,
+            str(exc),
+        )
+        raise HTTPException(
+            status_code=500, detail="Failed to delete document from database"
+        )
 
     if file_path.exists():
         try:
             file_path.unlink()
         except OSError as exc:
-            logger.warning("Failed to delete file from disk | path=%s error=%s", str(file_path), str(exc))
+            logger.warning(
+                "Failed to delete file from disk | path=%s error=%s",
+                str(file_path),
+                str(exc),
+            )
 
     response = {
         "status": "deleted",

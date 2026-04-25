@@ -13,7 +13,7 @@ logger = get_logger(__name__)
 
 def register_exception_handlers(app: FastAPI):
     """Register all exception handlers to the FastAPI app"""
-    
+
     @app.exception_handler(ChatbotException)
     async def chatbot_exception_handler(request: Request, exc: ChatbotException):
         """Handle custom chatbot exceptions"""
@@ -31,9 +31,11 @@ def register_exception_handlers(app: FastAPI):
                 "detail": str(exc) if str(exc) != exc.__class__.__name__ else None,
             },
         )
-    
+
     @app.exception_handler(RequestValidationError)
-    async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    async def validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ):
         """Handle Pydantic validation errors"""
         logger.warning(
             "ValidationError",
@@ -48,7 +50,7 @@ def register_exception_handlers(app: FastAPI):
                 "details": exc.errors(),
             },
         )
-    
+
     @app.exception_handler(Exception)
     async def general_exception_handler(request: Request, exc: Exception):
         """Handle unexpected exceptions"""
@@ -70,8 +72,8 @@ def register_exception_handlers(app: FastAPI):
 
 
 # Usage in main.py:
-# 
+#
 # from app.middleware.exceptions import register_exception_handlers
-# 
+#
 # app = FastAPI(...)
 # register_exception_handlers(app)

@@ -75,7 +75,9 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
                 vectors.append(cached)
 
         if missing_texts:
-            response = self._client.embeddings.create(model=self._model, input=missing_texts)
+            response = self._client.embeddings.create(
+                model=self._model, input=missing_texts
+            )
             missing_vectors = [item.embedding for item in response.data]
             for idx, vector in zip(missing_indices, missing_vectors):
                 vectors[idx] = vector
@@ -133,7 +135,9 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
             payload = response.json()
             embedding = payload.get("embedding") or []
             if not embedding:
-                raise RuntimeError(f"Ollama returned empty embedding for model {self._model}")
+                raise RuntimeError(
+                    f"Ollama returned empty embedding for model {self._model}"
+                )
             self._cache_set(text, embedding)
             vectors.append(embedding)
         if vectors and self.dim != len(vectors[0]):
@@ -200,7 +204,11 @@ def build_embedding_provider() -> EmbeddingProvider:
                 api_key=settings.openai_api_key,
                 model=settings.openai_embedding_model,
             )
-            logger.info("Embedding provider initialized: %s (dim=%s)", provider.name, provider.dim)
+            logger.info(
+                "Embedding provider initialized: %s (dim=%s)",
+                provider.name,
+                provider.dim,
+            )
             return provider
         except Exception as exc:
             logger.warning("Failed to initialize OpenAI embeddings: %s", exc)
@@ -215,7 +223,11 @@ def build_embedding_provider() -> EmbeddingProvider:
                 base_url=settings.ollama_base_url,
                 model=settings.ollama_embedding_model,
             )
-            logger.info("Embedding provider initialized: %s (dim=%s)", provider.name, provider.dim)
+            logger.info(
+                "Embedding provider initialized: %s (dim=%s)",
+                provider.name,
+                provider.dim,
+            )
             return provider
         except Exception as exc:
             logger.warning("Failed to initialize Ollama embeddings: %s", exc)

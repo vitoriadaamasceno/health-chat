@@ -1,9 +1,18 @@
 """
 Database models using SQLAlchemy
 """
-from sqlalchemy import Column, String, Integer, DateTime, Text, Float, ForeignKey, Table, Boolean
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import relationship
+from sqlalchemy import (
+    Column,
+    String,
+    Integer,
+    DateTime,
+    Text,
+    Float,
+    ForeignKey,
+    Table,
+    Boolean,
+)
+from sqlalchemy.orm import declarative_base, relationship
 from datetime import datetime
 import uuid
 
@@ -11,17 +20,18 @@ Base = declarative_base()
 
 # Association table for documents and conversations
 conversation_document = Table(
-    'conversation_document',
+    "conversation_document",
     Base.metadata,
-    Column('conversation_id', String, ForeignKey('conversations.id')),
-    Column('document_id', String, ForeignKey('documents.id'))
+    Column("conversation_id", String, ForeignKey("conversations.id")),
+    Column("document_id", String, ForeignKey("documents.id")),
 )
 
 
 class User(Base):
     """User model"""
+
     __tablename__ = "users"
-    
+
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
@@ -30,7 +40,7 @@ class User(Base):
     is_admin = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Relationships
     documents = relationship("Document", back_populates="user")
     conversations = relationship("Conversation", back_populates="user")
@@ -38,10 +48,11 @@ class User(Base):
 
 class Document(Base):
     """Document model"""
+
     __tablename__ = "documents"
-    
+
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    user_id = Column(String, ForeignKey('users.id'), nullable=False)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
     filename = Column(String, nullable=False, index=True)
     file_path = Column(String, nullable=False)
     file_size = Column(Integer, nullable=False)
@@ -50,70 +61,88 @@ class Document(Base):
     is_indexed = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Relationships
     user = relationship("User", back_populates="documents")
-    chunks = relationship("DocumentChunk", back_populates="document", cascade="all, delete-orphan")
-    conversations = relationship("Conversation", secondary=conversation_document)
+    chunks = relationship(
+        "DocumentChunk", back_populates="document", cascade="all, delete-orphan"
+    )
+    conversations = relationship(
+        "Conversation",
+        secondary=conversation_document,
+        back_populates="documents",
+    )
 
 
 class DocumentChunk(Base):
     """Document chunk model (for RAG)"""
+
     __tablename__ = "document_chunks"
-    
+
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    document_id = Column(String, ForeignKey('documents.id'), nullable=False)
+    document_id = Column(String, ForeignKey("documents.id"), nullable=False)
     chunk_index = Column(Integer, nullable=False)
     text = Column(Text, nullable=False)
     page_number = Column(Integer, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
-    
+
     # Relationships
     document = relationship("Document", back_populates="chunks")
 
 
 class Conversation(Base):
     """Conversation model"""
+
     __tablename__ = "conversations"
-    
+
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    user_id = Column(String, ForeignKey('users.id'), nullable=False)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
     title = Column(String, nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Relationships
     user = relationship("User", back_populates="conversations")
-    messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan")
-    documents = relationship("Document", secondary=conversation_document)
+    messages = relationship(
+        "Message", back_populates="conversation", cascade="all, delete-orphan"
+    )
+    documents = relationship(
+        "Document",
+        secondary=conversation_document,
+        back_populates="conversations",
+    )
 
 
 class Message(Base):
     """Message model"""
+
     __tablename__ = "messages"
-    
+
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    conversation_id = Column(String, ForeignKey('conversations.id'), nullable=False)
+    conversation_id = Column(String, ForeignKey("conversations.id"), nullable=False)
     role = Column(String, nullable=False)  # 'user' or 'assistant'
     content = Column(Text, nullable=False)
     processing_time_ms = Column(Float, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
-    
+
     # Relationships
     conversation = relationship("Conversation", back_populates="messages")
-    sources = relationship("MessageSource", back_populates="message", cascade="all, delete-orphan")
+    sources = relationship(
+        "MessageSource", back_populates="message", cascade="all, delete-orphan"
+    )
 
 
 class MessageSource(Base):
     """Source reference for a message"""
+
     __tablename__ = "message_sources"
-    
+
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    message_id = Column(String, ForeignKey('messages.id'), nullable=False)
+    message_id = Column(String, ForeignKey("messages.id"), nullable=False)
     document_name = Column(String, nullable=False)
     page_number = Column(Integer, nullable=False)
     text_snippet = Column(Text, nullable=False)
     similarity_score = Column(Float, nullable=False)
-    
+
     # Relationships
     message = relationship("Message", back_populates="sources")

@@ -40,7 +40,9 @@ class TestKeywordOverlapScore:
 class TestFilter:
     def test_drops_sources_with_no_overlap_and_low_score(self) -> None:
         f = SourceFilter()
-        result = f.filter("sífilis", [_source("conteúdo aleatório", score=0.0)], top_k=3)
+        result = f.filter(
+            "sífilis", [_source("conteúdo aleatório", score=0.0)], top_k=3
+        )
         assert result == []
 
     def test_keeps_relevant_sources(self) -> None:

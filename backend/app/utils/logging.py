@@ -36,14 +36,14 @@ def setup_logging():
     if settings.log_format == "json":
         handler = logging.StreamHandler(sys.stdout)
         formatter = jsonlogger.JsonFormatter(
-            '%(timestamp)s %(level)s %(name)s %(message)s'
+            "%(timestamp)s %(level)s %(name)s %(message)s"
         )
         handler.setFormatter(formatter)
     else:
         # Plain text logging
         handler = logging.StreamHandler(sys.stdout)
         formatter = logging.Formatter(
-            '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+            "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
         )
         handler.setFormatter(formatter)
 

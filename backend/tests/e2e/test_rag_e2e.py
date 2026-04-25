@@ -147,9 +147,9 @@ def test_rag_answers_grounded_question(
     sources = data.get("sources") or []
 
     assert sources, f"RAG returned no sources. Response was: {data.get('response')!r}"
-    assert "evidência insuficiente" not in answer, (
-        f"RAG fell back to insufficient-evidence response: {data.get('response')!r}"
-    )
+    assert (
+        "evidência insuficiente" not in answer
+    ), f"RAG fell back to insufficient-evidence response: {data.get('response')!r}"
     assert any(token in answer for token in EXPECTED_EVIDENCE_TOKENS), (
         "Expected literal evidence not found in answer.\n"
         f"Expected one of: {EXPECTED_EVIDENCE_TOKENS}\n"

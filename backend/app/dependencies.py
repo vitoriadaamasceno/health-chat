@@ -15,10 +15,10 @@ from app.models.database import User
 def get_db() -> Generator[Session, None, None]:
     """
     Get database session.
-    
+
     FastAPI automatically handles sync generators in async context.
     This is the correct pattern for SQLAlchemy sessions.
-    
+
     Usage: db: Session = Depends(get_db)
     """
     yield from _get_db()
@@ -42,7 +42,9 @@ async def get_current_user(
 
     token = authorization.replace("Bearer ", "").strip()
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        payload = jwt.decode(
+            token, settings.secret_key, algorithms=[settings.algorithm]
+        )
     except jwt.PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -64,13 +66,13 @@ async def get_current_user(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
         )
-    
+
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Inactive user",
         )
-    
+
     return user
 
 
@@ -86,11 +88,15 @@ async def get_optional_current_user(
         return None
     try:
         token = authorization.replace("Bearer ", "").strip()
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        payload = jwt.decode(
+            token, settings.secret_key, algorithms=[settings.algorithm]
+        )
         user_id = payload.get("sub")
         if not user_id:
             return None
-        return db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+        return (
+            db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+        )
     except Exception:
         return None
 

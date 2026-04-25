@@ -25,7 +25,7 @@ logger = get_logger(__name__)
 async def lifespan(app: FastAPI):
     """Startup and shutdown events"""
     logger.info("Starting Chatbot RAG API...")
-    
+
     # Initialize database
     try:
         init_db()
@@ -33,9 +33,9 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error("Failed to initialize database", error=str(e))
         raise
-    
+
     yield
-    
+
     logger.info("Shutting down Chatbot RAG API...")
 
 
@@ -77,6 +77,7 @@ async def root():
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(
         "app.main:app",
         host=settings.backend_host,

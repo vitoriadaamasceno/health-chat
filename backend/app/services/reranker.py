@@ -19,7 +19,9 @@ class _NullReranker:
     name = "none"
     available = False
 
-    def rerank(self, query: str, sources: List[SourceReference]) -> List[SourceReference]:  # noqa: D401
+    def rerank(
+        self, query: str, sources: List[SourceReference]
+    ) -> List[SourceReference]:  # noqa: D401
         return sources
 
 
@@ -32,16 +34,22 @@ class _CrossEncoderReranker:
 
         self._model = CrossEncoder(model_name)
 
-    def rerank(self, query: str, sources: List[SourceReference]) -> List[SourceReference]:
+    def rerank(
+        self, query: str, sources: List[SourceReference]
+    ) -> List[SourceReference]:
         if not sources:
             return sources
         pairs: Iterable[tuple[str, str]] = ((query, s.text_snippet) for s in sources)
         try:
             scores = self._model.predict(list(pairs))
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Cross-encoder rerank failed, keeping original order: %s", exc)
+            logger.warning(
+                "Cross-encoder rerank failed, keeping original order: %s", exc
+            )
             return sources
-        ranked = sorted(zip(sources, scores), key=lambda item: float(item[1]), reverse=True)
+        ranked = sorted(
+            zip(sources, scores), key=lambda item: float(item[1]), reverse=True
+        )
         result = []
         for source, score in ranked:
             source.similarity_score = float(score)

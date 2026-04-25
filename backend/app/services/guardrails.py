@@ -46,7 +46,9 @@ class Guardrails:
         cleaned = (message or "").strip()
         lowered = cleaned.lower()
         if any(pattern.search(lowered) for pattern in self._injection_patterns):
-            logger.warning("Potential prompt injection detected; sanitising user message")
+            logger.warning(
+                "Potential prompt injection detected; sanitising user message"
+            )
             return _SAFE_PREFIX + cleaned
         return cleaned
 

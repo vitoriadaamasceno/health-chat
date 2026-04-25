@@ -1,9 +1,17 @@
 """
 Test fixtures and configuration for pytest
 """
+import sys
+from pathlib import Path
+
 import pytest
 import asyncio
 from typing import Generator
+
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
 
 
 @pytest.fixture(scope="session")
@@ -27,7 +35,7 @@ def sample_chunks():
     return [
         "Este é um exemplo de sintoma de COVID-19: febre alta acima de 37.8°C",
         "Outro sintoma comum é tosse seca e dificuldade para respirar",
-        "A perda de olfato e paladar também são sinais característicos"
+        "A perda de olfato e paladar também são sinais característicos",
     ]
 
 
@@ -45,5 +53,5 @@ def sample_document_metadata():
         "filename": "protocol-covid-19.pdf",
         "pages": 45,
         "file_size": 2048000,
-        "description": "Official COVID-19 protocol"
+        "description": "Official COVID-19 protocol",
     }

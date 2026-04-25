@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, List
 from datetime import datetime
 
@@ -6,12 +6,14 @@ from datetime import datetime
 # ===== Document Models =====
 class DocumentCreate(BaseModel):
     """Schema for document upload"""
+
     filename: str
     description: Optional[str] = None
 
 
 class DocumentResponse(BaseModel):
     """Schema for document response"""
+
     id: str
     filename: str
     description: Optional[str] = None
@@ -20,13 +22,13 @@ class DocumentResponse(BaseModel):
     is_indexed: bool = False
     created_at: datetime
     updated_at: datetime
-    
-    class Config:
-        from_attributes = True
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class DocumentUploadStage(BaseModel):
     """Processing stage returned during document upload."""
+
     step: str
     status: str
     message: str
@@ -34,6 +36,7 @@ class DocumentUploadStage(BaseModel):
 
 class DocumentUploadResponse(BaseModel):
     """Detailed response from document upload endpoint."""
+
     status: str
     message: str
     document: DocumentResponse
@@ -45,12 +48,14 @@ class DocumentUploadResponse(BaseModel):
 # ===== Chat Models =====
 class ChatMessage(BaseModel):
     """Single chat message"""
+
     role: str = Field(..., pattern="^(user|assistant|system)$")
     content: str
 
 
 class ChatRequest(BaseModel):
     """Request for chat endpoint"""
+
     message: str = Field(..., min_length=1, max_length=5000)
     conversation_id: Optional[str] = None
     use_ollama: Optional[bool] = False
@@ -64,6 +69,7 @@ class ChatRequest(BaseModel):
 
 class SourceReference(BaseModel):
     """Source reference for a response"""
+
     document_name: str
     page: int
     text_snippet: str
@@ -74,6 +80,7 @@ class SourceReference(BaseModel):
 
 class ChatResponse(BaseModel):
     """Response from chat endpoint"""
+
     conversation_id: str
     message: str
     response: str
@@ -87,24 +94,26 @@ class ChatResponse(BaseModel):
 # ===== Conversation Models =====
 class ConversationCreate(BaseModel):
     """Create a new conversation"""
+
     title: Optional[str] = None
 
 
 class ConversationResponse(BaseModel):
     """Conversation response"""
+
     id: str
     title: Optional[str] = None
     messages_count: int
     created_at: datetime
     updated_at: datetime
-    
-    class Config:
-        from_attributes = True
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ===== Health Models =====
 class HealthCheck(BaseModel):
     """Health check response"""
+
     status: str
     database: str
     vectordb: str

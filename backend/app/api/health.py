@@ -31,14 +31,19 @@ async def check_database(db: Session) -> Tuple[str, Dict[str, Any]]:
 async def check_chromadb() -> Tuple[str, Dict[str, Any]]:
     """Check ChromaDB connectivity"""
     try:
-        url = f"http://{settings.chromadb_host}:{settings.chromadb_port}/api/v2/heartbeat"
+        url = (
+            f"http://{settings.chromadb_host}:{settings.chromadb_port}/api/v2/heartbeat"
+        )
         response = requests.get(url, timeout=2)
         if response.status_code == 200:
             return "connected", {"heartbeat": "ok"}
         return "unreachable", {"code": response.status_code}
     except requests.exceptions.Timeout:
         logger.error("ChromaDB health check timeout")
-        return "timeout", {"host": settings.chromadb_host, "port": settings.chromadb_port}
+        return "timeout", {
+            "host": settings.chromadb_host,
+            "port": settings.chromadb_port,
+        }
     except Exception as e:
         logger.error(f"ChromaDB health check failed: {e}")
         return "failed", {"error": str(e)}
@@ -62,7 +67,10 @@ async def check_llm() -> Tuple[str, Dict[str, Any]]:
 
         if settings.openai_api_key:
             return "configured", {"type": "OpenAI", "model": settings.openai_model}
-        return "not_configured", {"type": "Ollama", "message": "No external LLM configured; Ollama unavailable"}
+        return "not_configured", {
+            "type": "Ollama",
+            "message": "No external LLM configured; Ollama unavailable",
+        }
     except requests.exceptions.Timeout:
         logger.error("LLM health check timeout")
         return "timeout", {"message": "Request timeout"}
@@ -75,13 +83,13 @@ async def check_llm() -> Tuple[str, Dict[str, Any]]:
 async def health_check(db: Session = Depends(get_db)) -> HealthCheck:
     """
     Comprehensive health check endpoint.
-    
+
     Returns status of:
     - Application itself
     - PostgreSQL database
     - ChromaDB vector store
     - LLM (OpenAI or Ollama)
-    
+
     Status Codes:
     - 200 OK: Everything healthy
     - 503 Service Unavailable: One or more dependencies degraded

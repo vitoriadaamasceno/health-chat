@@ -20,18 +20,18 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 def seed_database():
     """Create initial database with seed data"""
-    
+
     # Initialize database (create all tables)
     print("🔧 Initializing database tables...")
     init_db()
-    
+
     # Create session
     db = SessionLocal()
-    
+
     try:
         # Check if admin user exists
         admin_user = db.query(User).filter(User.email == "admin@chatbot.local").first()
-        
+
         if not admin_user:
             print("➕ Creating admin user...")
             admin_user = User(
@@ -50,10 +50,10 @@ def seed_database():
             print("   Password: admin123!")
         else:
             print("⏭️  Admin user already exists, skipping...")
-        
+
         # Check if demo user exists
         demo_user = db.query(User).filter(User.email == "user@chatbot.local").first()
-        
+
         if not demo_user:
             print("➕ Creating demo user...")
             demo_user = User(
@@ -72,7 +72,7 @@ def seed_database():
             print("   Password: user123!")
         else:
             print("⏭️  Demo user already exists, skipping...")
-        
+
         print("\n✅ Database seeding completed successfully!")
         print("\n📊 Current users in database:")
         users = db.query(User).all()
@@ -80,7 +80,7 @@ def seed_database():
             admin_badge = "👑" if user.is_admin else "👤"
             active_status = "🟢" if user.is_active else "🔴"
             print(f"   {admin_badge} {active_status} {user.email} ({user.full_name})")
-    
+
     except Exception as e:
         print(f"❌ Error seeding database: {e}")
         db.rollback()
