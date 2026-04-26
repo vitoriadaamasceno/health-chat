@@ -1,0 +1,19 @@
+Sinais de alerta para atendimento medico imediato:
+- Confusao mental, sonolencia intensa, desmaio ou convulsao.
+- Dificuldade respiratoria, falta de ar ou dor toracica.
+- Rigidez de nuca associada a cefaleia intensa e vomitos.
+- Manchas petequiais ou purpuricas na pele.
+- Sinais de desidratacao grave: oliguria, hipotensao, tontura.
+- Dor abdominal intensa e persistente.
+- Piora rapida do estado geral em menos de 24 horas.
+
+Populacoes de alto risco (avaliacao imediata):
+- Lactentes menores de 3 meses com febre.
+- Idosos fragilizados.
+- Gestantes.
+- Imunossuprimidos e pacientes oncologicos.
+
+Conduta inicial resumida:
+- Aferir sinais vitais completos e saturacao de oxigenio.
+- Iniciar hidratacao conforme avaliacao clinica.
+- Encaminhar para urgencia/emergencia quando houver sinais de alerta.

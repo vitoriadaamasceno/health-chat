@@ -1,0 +1,99 @@
+version: 2
+updates:
+  # Backend (FastAPI + RAG stack)
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - backend
+    commit-message:
+      prefix: "chore(backend-deps)"
+    groups:
+      backend-minor-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Streamlit pinned por ADR 0002 — não está aqui mas garantia simétrica
+      - dependency-name: chromadb
+        update-types: ["version-update:semver-major"]
+      - dependency-name: langchain
+        update-types: ["version-update:semver-major"]
+      - dependency-name: fastapi
+        update-types: ["version-update:semver-major"]
+
+  # Frontend (Streamlit)
+  - package-ecosystem: pip
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+      - frontend
+    commit-message:
+      prefix: "chore(frontend-deps)"
+    groups:
+      frontend-minor-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Streamlit pinado em 1.28.1 (ADR 0002) — qualquer bump exige novo ADR
+      - dependency-name: streamlit
+
+  # GitHub Actions usados em workflows/
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+      - ci
+    commit-message:
+      prefix: "chore(ci-deps)"
+    groups:
+      actions-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Dockerfiles (backend + frontend)
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 2
+    labels:
+      - dependencies
+      - docker
+    commit-message:
+      prefix: "chore(backend-docker)"
+
+  - package-ecosystem: docker
+    directory: /frontend
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 2
+    labels:
+      - dependencies
+      - docker
+    commit-message:
+      prefix: "chore(frontend-docker)"
