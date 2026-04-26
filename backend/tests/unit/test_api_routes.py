@@ -3,8 +3,7 @@
 Usa TestClient com dependency overrides para evitar dependências externas.
 """
 import io
-from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import jwt
 import pytest
@@ -13,7 +12,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
-from app.dependencies import get_db, get_optional_current_user, get_rag_service
+from app.dependencies import get_db, get_rag_service
 from app.main import app
 from app.models.database import Base, Conversation, Document, Message, User
 
@@ -322,8 +321,6 @@ class TestDocuments:
 class TestHealth:
     def test_health_db_failure(self, client, monkeypatch):
         c, sess, _ = client
-        from app.api import health as health_api
-
         monkeypatch.setattr(sess, "execute", MagicMock(side_effect=RuntimeError("db")))
         resp = c.get("/api/health")
         assert resp.status_code == 200

@@ -9,12 +9,12 @@ from pathlib import Path
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from datetime import datetime
+from datetime import datetime  # noqa: E402
 
-from passlib.context import CryptContext
+from passlib.context import CryptContext  # noqa: E402
 
-from app.db import SessionLocal, engine, init_db
-from app.models.database import Base, User
+from app.db import SessionLocal, init_db  # noqa: E402
+from app.models.database import User  # noqa: E402
 
 logger = logging.getLogger(__name__)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")

@@ -12,20 +12,12 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.dependencies import get_db, get_rag_service
 from app.models.database import Document, DocumentChunk, User
-from app.models.schemas import (
-    DocumentResponse,
-    DocumentUploadResponse,
-    DocumentUploadStage,
-)
+from app.models.schemas import DocumentResponse, DocumentUploadResponse, DocumentUploadStage
 from app.rate_limit import limiter
 from app.repositories import UserRepository
 from app.services.chunking import process_pdf_bytes
 from app.services.rag_service import RAGService
-from app.utils.exceptions import (
-    DocumentProcessingError,
-    FileSizeExceededError,
-    InvalidFileTypeError,
-)
+from app.utils.exceptions import DocumentProcessingError, FileSizeExceededError, InvalidFileTypeError
 from app.utils.validators import FileValidation, validate_pdf_filename
 
 logger = logging.getLogger(__name__)
@@ -81,9 +73,7 @@ async def upload_document(
         raise DocumentProcessingError("No active user found to associate document")
 
     stages = [
-        DocumentUploadStage(
-            step="received", status="success", message="Arquivo recebido pelo backend"
-        ),
+        DocumentUploadStage(step="received", status="success", message="Arquivo recebido pelo backend"),
     ]
 
     upload_dir = Path(settings.upload_directory)
@@ -209,9 +199,7 @@ async def upload_document(
 
         return DocumentUploadResponse(
             status="success" if indexed_status else "partial",
-            message="Documento processado com sucesso"
-            if indexed_status
-            else "Documento processado parcialmente",
+            message="Documento processado com sucesso" if indexed_status else "Documento processado parcialmente",
             document=document,
             stages=stages,
             indexed=indexed_status,
@@ -224,28 +212,18 @@ async def upload_document(
                 file_path.unlink()
             except OSError:
                 pass
-        logger.error(
-            "Document upload failed | filename=%s error=%s", original_name, str(exc)
-        )
+        logger.error("Document upload failed | filename=%s error=%s", original_name, str(exc))
         raise DocumentProcessingError(str(exc))
 
 
 @router.get("/documents", response_model=List[DocumentResponse])
-async def list_documents(
-    skip: int = Query(0), limit: int = Query(10), db: Session = Depends(get_db)
-):
+async def list_documents(skip: int = Query(0), limit: int = Query(10), db: Session = Depends(get_db)):
     """
     List all uploaded documents.
 
     Supports pagination with skip and limit.
     """
-    documents = (
-        db.query(Document)
-        .order_by(Document.created_at.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+    documents = db.query(Document).order_by(Document.created_at.desc()).offset(skip).limit(limit).all()
     return documents
 
 
@@ -300,9 +278,7 @@ async def delete_document(
             document_id,
             str(exc),
         )
-        raise HTTPException(
-            status_code=500, detail="Failed to delete document from database"
-        )
+        raise HTTPException(status_code=500, detail="Failed to delete document from database")
 
     if file_path.exists():
         try:

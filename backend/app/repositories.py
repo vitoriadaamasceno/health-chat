@@ -27,13 +27,9 @@ class BaseRepository(Generic[T]):
         try:
             result = self.db.query(self.model).filter(self.model.id == id).first()
             if result:
-                self.logger.info(
-                    "Record retrieved", model=self.model.__name__, id=id, found=True
-                )
+                self.logger.info("Record retrieved", model=self.model.__name__, id=id, found=True)
             else:
-                self.logger.warning(
-                    "Record not found", model=self.model.__name__, id=id, found=False
-                )
+                self.logger.warning("Record not found", model=self.model.__name__, id=id, found=False)
             return result
         except Exception as e:
             self.logger.error(
@@ -58,9 +54,7 @@ class BaseRepository(Generic[T]):
             )
             return results
         except Exception as e:
-            self.logger.error(
-                "Database query failed", model=self.model.__name__, error=str(e)
-            )
+            self.logger.error("Database query failed", model=self.model.__name__, error=str(e))
             raise
 
     def create(self, obj: T) -> T:
@@ -69,15 +63,11 @@ class BaseRepository(Generic[T]):
             self.db.add(obj)
             self.db.commit()
             self.db.refresh(obj)
-            self.logger.info(
-                "Record created", model=self.model.__name__, id=getattr(obj, "id", None)
-            )
+            self.logger.info("Record created", model=self.model.__name__, id=getattr(obj, "id", None))
             return obj
         except Exception as e:
             self.db.rollback()
-            self.logger.error(
-                "Record creation failed", model=self.model.__name__, error=str(e)
-            )
+            self.logger.error("Record creation failed", model=self.model.__name__, error=str(e))
             raise
 
     def update(self, db_obj: T, obj_in: dict) -> T:
@@ -98,9 +88,7 @@ class BaseRepository(Generic[T]):
             return db_obj
         except Exception as e:
             self.db.rollback()
-            self.logger.error(
-                "Record update failed", model=self.model.__name__, error=str(e)
-            )
+            self.logger.error("Record update failed", model=self.model.__name__, error=str(e))
             raise
 
     def delete(self, id: str) -> bool:
@@ -110,9 +98,7 @@ class BaseRepository(Generic[T]):
             if obj:
                 self.db.delete(obj)
                 self.db.commit()
-                self.logger.info(
-                    "Record deleted", model=self.model.__name__, id=id, deleted=True
-                )
+                self.logger.info("Record deleted", model=self.model.__name__, id=id, deleted=True)
                 return True
             self.logger.warning(
                 "Record not found for deletion",
@@ -123,9 +109,7 @@ class BaseRepository(Generic[T]):
             return False
         except Exception as e:
             self.db.rollback()
-            self.logger.error(
-                "Record deletion failed", model=self.model.__name__, id=id, error=str(e)
-            )
+            self.logger.error("Record deletion failed", model=self.model.__name__, id=id, error=str(e))
             raise
 
 
@@ -141,11 +125,11 @@ class UserRepository(BaseRepository[User]):
 
     def get_active_users(self) -> List[User]:
         """Get all active users"""
-        return self.db.query(User).filter(User.is_active == True).all()
+        return self.db.query(User).filter(User.is_active.is_(True)).all()
 
     def get_admin_users(self) -> List[User]:
         """Get all admin users"""
-        return self.db.query(User).filter(User.is_admin == True).all()
+        return self.db.query(User).filter(User.is_admin.is_(True)).all()
 
 
 class DocumentRepository(BaseRepository[Document]):
@@ -160,15 +144,11 @@ class DocumentRepository(BaseRepository[Document]):
 
     def get_indexed_documents(self) -> List[Document]:
         """Get only indexed documents"""
-        return self.db.query(Document).filter(Document.is_indexed == True).all()
+        return self.db.query(Document).filter(Document.is_indexed.is_(True)).all()
 
     def search_by_filename(self, filename: str) -> List[Document]:
         """Search documents by filename"""
-        return (
-            self.db.query(Document)
-            .filter(Document.filename.ilike(f"%{filename}%"))
-            .all()
-        )
+        return self.db.query(Document).filter(Document.filename.ilike(f"%{filename}%")).all()
 
 
 class ConversationRepository(BaseRepository[Conversation]):

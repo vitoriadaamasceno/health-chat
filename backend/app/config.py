@@ -121,11 +121,7 @@ class Settings(BaseSettings):
         """
         if self.environment == "production":
             # In production, require explicit configuration
-            if (
-                not self.cors_origins
-                or self.cors_origins
-                == self.__class__.model_fields["cors_origins"].default
-            ):
+            if not self.cors_origins or self.cors_origins == self.__class__.model_fields["cors_origins"].default:
                 # Fallback to secure defaults
                 logger_warning = (
                     "WARNING: CORS_ORIGINS not configured for production. "

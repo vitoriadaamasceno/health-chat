@@ -4,17 +4,7 @@ Database models using SQLAlchemy
 import uuid
 from datetime import datetime
 
-from sqlalchemy import (
-    Boolean,
-    Column,
-    DateTime,
-    Float,
-    ForeignKey,
-    Integer,
-    String,
-    Table,
-    Text,
-)
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
@@ -65,9 +55,7 @@ class Document(Base):
 
     # Relationships
     user = relationship("User", back_populates="documents")
-    chunks = relationship(
-        "DocumentChunk", back_populates="document", cascade="all, delete-orphan"
-    )
+    chunks = relationship("DocumentChunk", back_populates="document", cascade="all, delete-orphan")
     conversations = relationship(
         "Conversation",
         secondary=conversation_document,
@@ -104,9 +92,7 @@ class Conversation(Base):
 
     # Relationships
     user = relationship("User", back_populates="conversations")
-    messages = relationship(
-        "Message", back_populates="conversation", cascade="all, delete-orphan"
-    )
+    messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan")
     documents = relationship(
         "Document",
         secondary=conversation_document,
@@ -128,9 +114,7 @@ class Message(Base):
 
     # Relationships
     conversation = relationship("Conversation", back_populates="messages")
-    sources = relationship(
-        "MessageSource", back_populates="message", cascade="all, delete-orphan"
-    )
+    sources = relationship("MessageSource", back_populates="message", cascade="all, delete-orphan")
 
 
 class MessageSource(Base):

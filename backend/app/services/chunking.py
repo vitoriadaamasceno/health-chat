@@ -27,9 +27,7 @@ try:  # OCR is optional; degrade gracefully if dependencies are missing.
     _OCR_IMPORT_OK = True
 except Exception as _ocr_exc:  # pragma: no cover - import-time guard
     _OCR_IMPORT_OK = False
-    logger.info(
-        "OCR dependencies unavailable (%s); PDFs without text will be skipped", _ocr_exc
-    )
+    logger.info("OCR dependencies unavailable (%s); PDFs without text will be skipped", _ocr_exc)
 
 
 def _ocr_page(page: "fitz.Page") -> str:

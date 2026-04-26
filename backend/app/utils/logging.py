@@ -3,7 +3,6 @@ Logging configuration with structlog and standard logging
 """
 import logging
 import sys
-from typing import Any
 
 import structlog
 from pythonjsonlogger import jsonlogger
@@ -36,16 +35,12 @@ def setup_logging():
     # Configure standard logging
     if settings.log_format == "json":
         handler = logging.StreamHandler(sys.stdout)
-        formatter = jsonlogger.JsonFormatter(
-            "%(timestamp)s %(level)s %(name)s %(message)s"
-        )
+        formatter = jsonlogger.JsonFormatter("%(timestamp)s %(level)s %(name)s %(message)s")
         handler.setFormatter(formatter)
     else:
         # Plain text logging
         handler = logging.StreamHandler(sys.stdout)
-        formatter = logging.Formatter(
-            "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-        )
+        formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
         handler.setFormatter(formatter)
 
     # Set root logger

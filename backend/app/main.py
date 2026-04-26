@@ -1,7 +1,6 @@
 """
 Main FastAPI application with structured logging and database initialization
 """
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI

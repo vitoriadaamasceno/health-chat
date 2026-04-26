@@ -1,6 +1,6 @@
 """Cobertura final de api.documents (error paths) e api.health (linha 71)."""
 import io
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -66,8 +66,6 @@ def test_upload_db_failure_rollback_and_unlink(client, monkeypatch, tmp_path):
     """Cobre o except final do upload (rollback + unlink)."""
     c, sess, _ = client
     _admin(sess)
-    from app.api import documents as docs_api
-
     # Força falha após processar PDF mas no commit
     original_commit = sess.commit
     call_count = {"n": 0}
@@ -131,8 +129,6 @@ def test_delete_document_unlink_oserror(client, monkeypatch, tmp_path):
     sess.commit()
     sess.refresh(d)
     from pathlib import Path
-
-    original_unlink = Path.unlink
 
     def bad_unlink(self, *a, **k):
         raise OSError("perm")

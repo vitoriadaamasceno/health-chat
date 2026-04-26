@@ -1,10 +1,8 @@
 """Cobertura de app.repositories."""
 import pytest
-from sqlalchemy.exc import SQLAlchemyError
 
 from app.models.database import Conversation, Document, Message, User
 from app.repositories import (
-    BaseRepository,
     ConversationRepository,
     DocumentRepository,
     MessageRepository,

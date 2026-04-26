@@ -19,9 +19,7 @@ engine = create_engine(
     max_overflow=settings.database_max_overflow,
     echo=settings.debug,  # SQL query logging in debug mode
     pool_pre_ping=True,  # Test connections before using them
-    connect_args={"check_same_thread": False}
-    if "sqlite" in settings.database_url
-    else {},
+    connect_args={"check_same_thread": False} if "sqlite" in settings.database_url else {},
 )
 
 # Session factory

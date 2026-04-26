@@ -41,17 +41,13 @@ class RAGService:
 
     def __init__(self, embedding_provider: Optional[EmbeddingProvider] = None):
         """Initialize RAG service with vector DB and LLM connections."""
-        self.embedding_provider: EmbeddingProvider = (
-            embedding_provider or HashEmbeddingProvider(dim=settings.hash_embedding_dim)
+        self.embedding_provider: EmbeddingProvider = embedding_provider or HashEmbeddingProvider(
+            dim=settings.hash_embedding_dim
         )
         # Versioned + provider-scoped collection so that switching embedding
         # providers/dimensions does not corrupt search results.
-        provider_slug = re.sub(
-            r"[^a-zA-Z0-9]+", "_", self.embedding_provider.name
-        ).strip("_")
-        self.collection_name = (
-            f"chatbot_documents_{settings.embedding_version}_{provider_slug}"
-        )
+        provider_slug = re.sub(r"[^a-zA-Z0-9]+", "_", self.embedding_provider.name).strip("_")
+        self.collection_name = f"chatbot_documents_{settings.embedding_version}_{provider_slug}"
         self.client = None
         self.collection = None
         try:
@@ -66,27 +62,19 @@ class RAGService:
                 settings.chromadb_port,
                 exc,
             )
-        except (
-            Exception
-        ) as exc:  # noqa: BLE001 - chromadb raises bare Exception subclasses
+        except Exception as exc:  # noqa: BLE001 - chromadb raises bare Exception subclasses
             logger.warning("ChromaDB client init failed: %s", exc)
 
         if self.client is not None:
             try:
-                self.collection = self.client.get_or_create_collection(
-                    name=self.collection_name
-                )
-            except (
-                Exception
-            ) as exc:  # noqa: BLE001 - separate failure from connection error
+                self.collection = self.client.get_or_create_collection(name=self.collection_name)
+            except Exception as exc:  # noqa: BLE001 - separate failure from connection error
                 logger.error(
                     "ChromaDB collection %s could not be opened (possibly corrupted): %s",
                     self.collection_name,
                     exc,
                 )
-        self.openai_client = (
-            OpenAI(api_key=settings.openai_api_key) if settings.openai_api_key else None
-        )
+        self.openai_client = OpenAI(api_key=settings.openai_api_key) if settings.openai_api_key else None
         logger.info(
             "RAGService initialized | embeddings=%s dim=%s collection=%s",
             self.embedding_provider.name,
@@ -106,9 +94,7 @@ class RAGService:
                 f"Pergunta: {query}"
             )
 
-        formatted_context = "\n\n".join(
-            f"Trecho {idx + 1}: {chunk}" for idx, chunk in enumerate(context)
-        )
+        formatted_context = "\n\n".join(f"Trecho {idx + 1}: {chunk}" for idx, chunk in enumerate(context))
         template = _load_prompt("answer_with_citations")
         if template:
             return template.format(context=formatted_context, query=query)
@@ -322,9 +308,7 @@ class RAGService:
             "urgencia",
             "emergencia",
         }
-        has_relevant_term = bool(
-            query_tokens.intersection(high_value_terms) & context_tokens
-        )
+        has_relevant_term = bool(query_tokens.intersection(high_value_terms) & context_tokens)
 
         return coverage >= 0.2 or has_relevant_term
 
@@ -349,29 +333,15 @@ class RAGService:
 
         for keyword, pattern in section_patterns:
             if keyword in normalized_query:
-                match = re.search(
-                    pattern, joined_context, flags=re.IGNORECASE | re.DOTALL
-                )
+                match = re.search(pattern, joined_context, flags=re.IGNORECASE | re.DOTALL)
                 if match:
                     section_text = match.group(1).strip()
-                    lines = [
-                        line.strip(" -\t")
-                        for line in section_text.splitlines()
-                        if line.strip()
-                    ]
+                    lines = [line.strip(" -\t") for line in section_text.splitlines() if line.strip()]
                     bullet_lines = "\n".join(f"- {line}" for line in lines[:10])
-                    return (
-                        f"Com base nos documentos, a resposta é:\n\n{bullet_lines}"
-                        if bullet_lines
-                        else section_text
-                    )
+                    return f"Com base nos documentos, a resposta é:\n\n{bullet_lines}" if bullet_lines else section_text
 
         for chunk in context:
-            if any(
-                word in chunk.lower()
-                for word in normalized_query.split()
-                if len(word) > 3
-            ):
+            if any(word in chunk.lower() for word in normalized_query.split() if len(word) > 3):
                 snippet = chunk.strip()
                 snippet = re.sub(r"\s+", " ", snippet)
                 return f"Com base nos documentos, encontrei este trecho relevante:\n\n{snippet[:800]}"
@@ -544,9 +514,7 @@ class RAGService:
 
         where_filter: Optional[dict] = None
         if document_id and user_id:
-            where_filter = {
-                "$and": [{"document_id": document_id}, {"user_id": user_id}]
-            }
+            where_filter = {"$and": [{"document_id": document_id}, {"user_id": user_id}]}
         elif document_id:
             where_filter = {"document_id": document_id}
         elif user_id:
@@ -572,15 +540,11 @@ class RAGService:
                 (
                     blended_score,
                     SourceReference(
-                        document_name=str(
-                            metadata.get("document_name", "Desconhecido")
-                        ),
+                        document_name=str(metadata.get("document_name", "Desconhecido")),
                         page=int(metadata.get("page", 1)),
                         text_snippet=snippet,
                         similarity_score=blended_score,
-                        document_id=str(metadata.get("document_id"))
-                        if metadata.get("document_id")
-                        else None,
+                        document_id=str(metadata.get("document_id")) if metadata.get("document_id") else None,
                         chunk_index=int(metadata.get("chunk_index"))
                         if metadata.get("chunk_index") is not None
                         else None,
@@ -598,10 +562,7 @@ class RAGService:
                 continue
             if score < 0.08:
                 continue
-            if (
-                self._lexical_relevance_score(query, source.text_snippet) == 0
-                and score < 0.20
-            ):
+            if self._lexical_relevance_score(query, source.text_snippet) == 0 and score < 0.20:
                 continue
             seen_snippets.add(normalized_snippet)
             sources.append(source)
@@ -632,9 +593,7 @@ class RAGService:
         if not context or not self._query_has_evidence_support(query, context):
             return "Evidência insuficiente nos trechos recuperados para esta parte da pergunta."
 
-        use_strict = (
-            settings.strict_mode_default if strict_mode is None else bool(strict_mode)
-        )
+        use_strict = settings.strict_mode_default if strict_mode is None else bool(strict_mode)
 
         prompt = self._build_prompt(query, context)
         prefer_ollama = use_ollama or not bool(self.openai_client)
@@ -643,14 +602,10 @@ class RAGService:
             try:
                 answer = self._generate_with_ollama(prompt)
                 if answer and self._is_response_grounded(answer, context):
-                    if not use_strict or self._validate_strict_evidence_format(
-                        answer, context
-                    ):
+                    if not use_strict or self._validate_strict_evidence_format(answer, context):
                         return answer
                 if answer and use_strict:
-                    logger.warning(
-                        "Discarded Ollama response due to invalid strict evidence format"
-                    )
+                    logger.warning("Discarded Ollama response due to invalid strict evidence format")
                 elif answer:
                     return answer
             except Exception as exc:
@@ -660,14 +615,10 @@ class RAGService:
             try:
                 answer = self._generate_with_openai(prompt)
                 if answer and self._is_response_grounded(answer, context):
-                    if not use_strict or self._validate_strict_evidence_format(
-                        answer, context
-                    ):
+                    if not use_strict or self._validate_strict_evidence_format(answer, context):
                         return answer
                 if answer and use_strict:
-                    logger.warning(
-                        "Discarded OpenAI response due to invalid strict evidence format"
-                    )
+                    logger.warning("Discarded OpenAI response due to invalid strict evidence format")
                 elif answer:
                     return answer
             except Exception as exc:
@@ -676,14 +627,10 @@ class RAGService:
             try:
                 answer = self._generate_with_ollama(prompt)
                 if answer and self._is_response_grounded(answer, context):
-                    if not use_strict or self._validate_strict_evidence_format(
-                        answer, context
-                    ):
+                    if not use_strict or self._validate_strict_evidence_format(answer, context):
                         return answer
                 if answer and use_strict:
-                    logger.warning(
-                        "Discarded Ollama fallback response due to invalid strict evidence format"
-                    )
+                    logger.warning("Discarded Ollama fallback response due to invalid strict evidence format")
                 elif answer:
                     return answer
             except Exception as exc:
@@ -706,9 +653,7 @@ class RAGService:
         if self.collection is None:
             return
         try:
-            existing = self.collection.get(
-                where={"document_id": document_id}, include=[]
-            )
+            existing = self.collection.get(where={"document_id": document_id}, include=[])
             ids = list(existing.get("ids") or [])
         except Exception as exc:  # noqa: BLE001 - chromadb error surface
             logger.warning("Failed to enumerate chunk ids for %s: %s", document_id, exc)

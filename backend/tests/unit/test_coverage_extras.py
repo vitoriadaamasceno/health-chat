@@ -1,5 +1,4 @@
 """Cobertura dos branches restantes em rag_service e chat_service."""
-import os
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest

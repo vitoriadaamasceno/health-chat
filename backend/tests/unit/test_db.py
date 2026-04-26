@@ -1,5 +1,5 @@
 """Cobertura de app.db.get_db, init_db, drop_all_tables, get_engine."""
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 

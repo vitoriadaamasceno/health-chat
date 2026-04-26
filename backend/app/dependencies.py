@@ -43,9 +43,7 @@ async def get_current_user(
 
     token = authorization.replace("Bearer ", "").strip()
     try:
-        payload = jwt.decode(
-            token, settings.secret_key, algorithms=[settings.algorithm]
-        )
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
     except jwt.PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -89,15 +87,11 @@ async def get_optional_current_user(
         return None
     try:
         token = authorization.replace("Bearer ", "").strip()
-        payload = jwt.decode(
-            token, settings.secret_key, algorithms=[settings.algorithm]
-        )
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
         user_id = payload.get("sub")
         if not user_id:
             return None
-        return (
-            db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
-        )
+        return db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
     except Exception:
         return None
 

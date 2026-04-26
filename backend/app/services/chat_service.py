@@ -3,21 +3,14 @@ from __future__ import annotations
 
 import logging
 import math
-import re
 import time
 from uuid import uuid4
 
-from sqlalchemy import func, text
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models.database import (
-    Conversation,
-    Document,
-    DocumentChunk,
-    Message,
-    MessageSource,
-)
+from app.models.database import Conversation, Document, DocumentChunk, Message, MessageSource
 from app.models.schemas import ChatRequest, ChatResponse, SourceReference
 from app.services.guardrails import Guardrails
 from app.services.observability import trace_step
@@ -49,20 +42,12 @@ class ChatService:
         user_id: str | None = None,
     ) -> ChatResponse:
         start_time = time.time()
-        conversation = self._ensure_conversation(
-            db, request.conversation_id, user_id=user_id
-        )
-        conversation_id = (
-            conversation.id
-            if conversation
-            else (request.conversation_id or str(uuid4()))
-        )
+        conversation = self._ensure_conversation(db, request.conversation_id, user_id=user_id)
+        conversation_id = conversation.id if conversation else (request.conversation_id or str(uuid4()))
 
         query = self._apply_guardrails(request.message)
         history = self._history_as_turns(db, conversation_id) if conversation else []
-        with trace_step(
-            "rewrite_query", query=query, history_size=len(history)
-        ) as span:
+        with trace_step("rewrite_query", query=query, history_size=len(history)) as span:
             standalone_query = self.rag_service.rewrite_query(query, history=history)
             span.set_output(standalone_query=standalone_query)
 
@@ -72,9 +57,7 @@ class ChatService:
             document_id=request.document_id,
             user_scoped=user_id is not None,
         ) as span:
-            sources = await self._retrieve_sources(
-                db, standalone_query, request.document_id, user_id=user_id
-            )
+            sources = await self._retrieve_sources(db, standalone_query, request.document_id, user_id=user_id)
             span.set_output(sources_found=len(sources))
         context = [source.text_snippet for source in sources]
         requested_openai = not bool(request.use_ollama)
@@ -160,9 +143,7 @@ class ChatService:
             top_k=settings.retrieval_top_k,
         )
         if getattr(self._reranker, "available", False):
-            with trace_step(
-                "rerank", reranker=self._reranker.name, candidates=len(merged)
-            ) as span:
+            with trace_step("rerank", reranker=self._reranker.name, candidates=len(merged)) as span:
                 merged = self._reranker.rerank(query, merged)
                 span.set_output(reranked=len(merged))
         return self._filter_sources_for_query(query, merged, settings.retrieval_top_k)
@@ -182,9 +163,7 @@ class ChatService:
             # FTS can be too restrictive for long natural-language prompts.
             return self._retrieve_from_db_fallback(db, query, top_k, document_id)
         except Exception as exc:
-            logger.warning(
-                "Postgres FTS failed, falling back to keyword overlap: %s", exc
-            )
+            logger.warning("Postgres FTS failed, falling back to keyword overlap: %s", exc)
             return self._retrieve_from_db_fallback(db, query, top_k, document_id)
 
     def _retrieve_from_db_fts(
@@ -204,11 +183,7 @@ class ChatService:
             db.query(DocumentChunk, Document, ts_rank.label("rank"))
             .join(Document, Document.id == DocumentChunk.document_id)
             .filter(Document.is_indexed.is_(True))
-            .filter(
-                func.to_tsvector(lang, DocumentChunk.text).op("@@")(
-                    func.plainto_tsquery(lang, query)
-                )
-            )
+            .filter(func.to_tsvector(lang, DocumentChunk.text).op("@@")(func.plainto_tsquery(lang, query)))
             .order_by(ts_rank.desc())
         )
         if document_id:
@@ -309,9 +284,7 @@ class ChatService:
         enriched: list[SourceReference] = []
         for fused_score, source in ranked[: max(top_k * 2, top_k)]:
             lexical = self._keyword_overlap_score(query, source.text_snippet)
-            source.similarity_score = (settings.hybrid_alpha * fused_score) + (
-                (1 - settings.hybrid_alpha) * lexical
-            )
+            source.similarity_score = (settings.hybrid_alpha * fused_score) + ((1 - settings.hybrid_alpha) * lexical)
             enriched.append(source)
         return enriched
 
@@ -332,9 +305,7 @@ class ChatService:
     def _apply_guardrails(self, message: str) -> str:
         return self._guardrails.sanitize_user_message(message)
 
-    def _inject_inline_citations(
-        self, answer: str, sources: list[SourceReference]
-    ) -> str:
+    def _inject_inline_citations(self, answer: str, sources: list[SourceReference]) -> str:
         if not answer or not sources:
             return answer
         lines = answer.splitlines()
@@ -345,9 +316,7 @@ class ChatService:
             if stripped.startswith("- "):
                 source = sources[min(bullet_idx, len(sources) - 1)]
                 marker = f" [doc:{source.document_name} p.{source.page}" + (
-                    f" chunk:{source.chunk_index}]"
-                    if source.chunk_index is not None
-                    else "]"
+                    f" chunk:{source.chunk_index}]" if source.chunk_index is not None else "]"
                 )
                 if marker not in line:
                     updated.append(line + marker)
@@ -368,9 +337,7 @@ class ChatService:
         if conversation_id:
             existing = (
                 db.query(Conversation)
-                .filter(
-                    Conversation.id == conversation_id, Conversation.user_id == user_id
-                )
+                .filter(Conversation.id == conversation_id, Conversation.user_id == user_id)
                 .first()
             )
             if existing:
@@ -405,9 +372,7 @@ class ChatService:
         processing_time_ms: float,
         sources: list[SourceReference],
     ) -> None:
-        user_msg = Message(
-            conversation_id=conversation.id, role="user", content=user_message
-        )
+        user_msg = Message(conversation_id=conversation.id, role="user", content=user_message)
         assistant_msg = Message(
             conversation_id=conversation.id,
             role="assistant",

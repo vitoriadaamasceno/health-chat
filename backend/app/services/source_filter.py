@@ -32,11 +32,7 @@ class SourceFilter:
         self._lexical_weight = lexical_weight
 
     def keyword_overlap_score(self, query: str, text: str) -> float:
-        query_terms = {
-            term
-            for term in re.findall(r"\w+", (query or "").lower(), flags=re.UNICODE)
-            if len(term) > 2
-        }
+        query_terms = {term for term in re.findall(r"\w+", (query or "").lower(), flags=re.UNICODE) if len(term) > 2}
         if not query_terms:
             return 0.0
         text_terms = set(re.findall(r"\w+", (text or "").lower(), flags=re.UNICODE))
@@ -55,9 +51,7 @@ class SourceFilter:
         ranked: list[tuple[float, SourceReference]] = []
         for source in sources:
             lexical = self.keyword_overlap_score(query, source.text_snippet)
-            blended = (self._vector_weight * float(source.similarity_score)) + (
-                self._lexical_weight * lexical
-            )
+            blended = (self._vector_weight * float(source.similarity_score)) + (self._lexical_weight * lexical)
             if blended <= 0:
                 continue
             source.similarity_score = blended

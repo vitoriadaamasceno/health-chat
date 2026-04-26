@@ -32,9 +32,7 @@ async def check_database(db: Session) -> Tuple[str, Dict[str, Any]]:
 async def check_chromadb() -> Tuple[str, Dict[str, Any]]:
     """Check ChromaDB connectivity"""
     try:
-        url = (
-            f"http://{settings.chromadb_host}:{settings.chromadb_port}/api/v2/heartbeat"
-        )
+        url = f"http://{settings.chromadb_host}:{settings.chromadb_port}/api/v2/heartbeat"
         response = requests.get(url, timeout=2)
         if response.status_code == 200:
             return "connected", {"heartbeat": "ok"}
@@ -103,9 +101,7 @@ async def health_check(db: Session = Depends(get_db)) -> HealthCheck:
 
     overall_status = (
         "healthy"
-        if db_status == "connected"
-        and chroma_status == "connected"
-        and llm_status in ["connected", "configured"]
+        if db_status == "connected" and chroma_status == "connected" and llm_status in ["connected", "configured"]
         else "degraded"
     )
 

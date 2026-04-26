@@ -67,8 +67,6 @@ async def test_upload_unlink_oserror_in_except(monkeypatch, tmp_path):
     monkeypatch.setattr(docs_api.settings, "upload_directory", str(tmp_path))
 
     # força file_path.exists() True e unlink OSError
-    original_unlink = Path.unlink
-
     def bad_unlink(self, *a, **k):
         raise OSError("perm")
 

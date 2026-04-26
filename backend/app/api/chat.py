@@ -40,9 +40,7 @@ async def chat(
     Returns: Response with sources, confidence score, and processing time
     """
     user_id = getattr(current_user, "id", None)
-    return await ChatService(rag_service=rag_service).handle_chat(
-        chat_request, db, user_id=user_id
-    )
+    return await ChatService(rag_service=rag_service).handle_chat(chat_request, db, user_id=user_id)
 
 
 @router.post("/chat/stream")
@@ -62,7 +60,14 @@ async def chat_stream(
     async def event_stream():
         for token in result.response.split():
             yield f"data: {json.dumps({'token': token})}\n\n"
-        yield f"data: {json.dumps({'done': True, 'conversation_id': result.conversation_id, 'confidence': result.confidence, 'processing_time_ms': result.processing_time_ms, 'sources': [source.model_dump() for source in result.sources]})}\n\n"
+        payload = {
+            "done": True,
+            "conversation_id": result.conversation_id,
+            "confidence": result.confidence,
+            "processing_time_ms": result.processing_time_ms,
+            "sources": [source.model_dump() for source in result.sources],
+        }
+        yield f"data: {json.dumps(payload)}\n\n"
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
@@ -88,9 +93,7 @@ async def list_conversations(
     )
     response = []
     for conv in conversations:
-        messages_count = (
-            db.query(Message).filter(Message.conversation_id == conv.id).count()
-        )
+        messages_count = db.query(Message).filter(Message.conversation_id == conv.id).count()
         response.append(
             {
                 "id": conv.id,
@@ -115,18 +118,13 @@ async def get_conversation(
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     conversation = (
-        db.query(Conversation)
-        .filter(Conversation.id == conversation_id, Conversation.user_id == user_id)
-        .first()
+        db.query(Conversation).filter(Conversation.id == conversation_id, Conversation.user_id == user_id).first()
     )
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     messages = (
-        db.query(Message)
-        .filter(Message.conversation_id == conversation_id)
-        .order_by(Message.created_at.asc())
-        .all()
+        db.query(Message).filter(Message.conversation_id == conversation_id).order_by(Message.created_at.asc()).all()
     )
     return {
         "id": conversation.id,
@@ -158,9 +156,7 @@ async def delete_conversation(
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     conversation = (
-        db.query(Conversation)
-        .filter(Conversation.id == conversation_id, Conversation.user_id == user_id)
-        .first()
+        db.query(Conversation).filter(Conversation.id == conversation_id, Conversation.user_id == user_id).first()
     )
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found")

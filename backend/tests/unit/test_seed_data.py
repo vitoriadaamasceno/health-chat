@@ -1,5 +1,5 @@
 """Cobertura de app.seed_data."""
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from app import seed_data
 
