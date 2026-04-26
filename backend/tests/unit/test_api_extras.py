@@ -162,9 +162,7 @@ def test_upload_invalid_extension_then_validation(client):
 
     from app.utils.validators import FileValidation
 
-    with patch.object(
-        FileValidation, "validate_extension", classmethod(lambda cls, n: False)
-    ):
+    with patch.object(FileValidation, "validate_extension", classmethod(lambda cls, n: False)):
         files = {"file": ("doc.pdf", io.BytesIO(_pdf_bytes()), "application/pdf")}
         resp = c.post("/api/documents/upload", files=files)
         assert resp.status_code == 400

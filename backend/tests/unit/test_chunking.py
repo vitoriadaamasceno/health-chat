@@ -69,9 +69,7 @@ def test_ocr_page_real_path(monkeypatch):
         def get_pixmap(self, dpi):
             return FakePix()
 
-    fake_image_module = type(
-        "M", (), {"open": staticmethod(lambda buf: "fake_image")}
-    )()
+    fake_image_module = type("M", (), {"open": staticmethod(lambda buf: "fake_image")})()
     monkeypatch.setattr(chunking, "Image", fake_image_module, raising=False)
     monkeypatch.setattr(
         chunking,

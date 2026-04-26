@@ -25,24 +25,18 @@ class TestKeywordOverlapScore:
 
     def test_full_overlap_returns_one(self) -> None:
         f = SourceFilter()
-        assert f.keyword_overlap_score(
-            "sífilis congênita CID", "CID-10 sífilis congênita"
-        ) == pytest.approx(1.0)
+        assert f.keyword_overlap_score("sífilis congênita CID", "CID-10 sífilis congênita") == pytest.approx(1.0)
 
     def test_partial_overlap_between_zero_and_one(self) -> None:
         f = SourceFilter()
-        score = f.keyword_overlap_score(
-            "sífilis congênita transmissão", "tratamento da sífilis"
-        )
+        score = f.keyword_overlap_score("sífilis congênita transmissão", "tratamento da sífilis")
         assert 0.0 < score < 1.0
 
 
 class TestFilter:
     def test_drops_sources_with_no_overlap_and_low_score(self) -> None:
         f = SourceFilter()
-        result = f.filter(
-            "sífilis", [_source("conteúdo aleatório", score=0.0)], top_k=3
-        )
+        result = f.filter("sífilis", [_source("conteúdo aleatório", score=0.0)], top_k=3)
         assert result == []
 
     def test_keeps_relevant_sources(self) -> None:

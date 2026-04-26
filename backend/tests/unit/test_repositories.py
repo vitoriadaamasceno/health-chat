@@ -98,9 +98,7 @@ class TestBase:
 
     def test_update_failure(self, db_session, admin_user, monkeypatch):
         repo = UserRepository(db_session)
-        monkeypatch.setattr(
-            db_session, "commit", lambda: (_ for _ in ()).throw(RuntimeError("x"))
-        )
+        monkeypatch.setattr(db_session, "commit", lambda: (_ for _ in ()).throw(RuntimeError("x")))
         with pytest.raises(RuntimeError):
             repo.update(admin_user, {"full_name": "x"})
 
@@ -114,9 +112,7 @@ class TestBase:
 
     def test_delete_failure(self, db_session, admin_user, monkeypatch):
         repo = UserRepository(db_session)
-        monkeypatch.setattr(
-            db_session, "commit", lambda: (_ for _ in ()).throw(RuntimeError("x"))
-        )
+        monkeypatch.setattr(db_session, "commit", lambda: (_ for _ in ()).throw(RuntimeError("x")))
         with pytest.raises(RuntimeError):
             repo.delete(admin_user.id)
 

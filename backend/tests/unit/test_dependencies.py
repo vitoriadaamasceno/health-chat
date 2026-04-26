@@ -32,9 +32,7 @@ async def test_get_current_user_missing_sub():
 
 @pytest.mark.asyncio
 async def test_get_current_user_not_found(db_session):
-    token = jwt.encode(
-        {"sub": "missing"}, settings.secret_key, algorithm=settings.algorithm
-    )
+    token = jwt.encode({"sub": "missing"}, settings.secret_key, algorithm=settings.algorithm)
     with pytest.raises(HTTPException) as exc:
         await deps.get_current_user(db=db_session, authorization=f"Bearer {token}")
     assert exc.value.status_code == 404
@@ -65,25 +63,18 @@ async def test_get_current_user_success(db_session):
 
 @pytest.mark.asyncio
 async def test_optional_no_auth():
-    assert (
-        await deps.get_optional_current_user(db=MagicMock(), authorization=None) is None
-    )
+    assert await deps.get_optional_current_user(db=MagicMock(), authorization=None) is None
 
 
 @pytest.mark.asyncio
 async def test_optional_invalid_token():
-    assert (
-        await deps.get_optional_current_user(db=MagicMock(), authorization="Bearer x")
-        is None
-    )
+    assert await deps.get_optional_current_user(db=MagicMock(), authorization="Bearer x") is None
 
 
 @pytest.mark.asyncio
 async def test_optional_missing_sub(db_session):
     token = jwt.encode({}, settings.secret_key, algorithm=settings.algorithm)
-    out = await deps.get_optional_current_user(
-        db=db_session, authorization=f"Bearer {token}"
-    )
+    out = await deps.get_optional_current_user(db=db_session, authorization=f"Bearer {token}")
     assert out is None
 
 
@@ -94,9 +85,7 @@ async def test_optional_success(db_session):
     db_session.commit()
     db_session.refresh(u)
     token = jwt.encode({"sub": u.id}, settings.secret_key, algorithm=settings.algorithm)
-    out = await deps.get_optional_current_user(
-        db=db_session, authorization=f"Bearer {token}"
-    )
+    out = await deps.get_optional_current_user(db=db_session, authorization=f"Bearer {token}")
     assert out and out.id == u.id
 
 

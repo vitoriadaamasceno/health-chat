@@ -77,9 +77,7 @@ def backend_ready() -> str:
         except requests.RequestException as exc:
             last_error = exc
         time.sleep(1.5)
-    pytest.fail(
-        f"Backend not healthy at {BACKEND_URL}/api/health (last error: {last_error})"
-    )
+    pytest.fail(f"Backend not healthy at {BACKEND_URL}/api/health (last error: {last_error})")
 
 
 @pytest.fixture(scope="module")
@@ -126,9 +124,7 @@ def test_pdf_is_indexed(indexed_document: dict[str, Any]) -> None:
     assert indexed_document.get("pages", 0) > 0
 
 
-def test_rag_answers_grounded_question(
-    backend_ready: str, indexed_document: dict[str, Any]
-) -> None:
+def test_rag_answers_grounded_question(backend_ready: str, indexed_document: dict[str, Any]) -> None:
     """Ask a question whose answer is literally present in the PDF."""
     payload = {
         "message": E2E_QUESTION,

@@ -14,9 +14,7 @@ def fake_rag():
     rag.openai_client = None
     rag.rewrite_query = MagicMock(return_value="rewritten")
     rag.retrieve_relevant_context = AsyncMock(return_value=[])
-    rag.generate_response = AsyncMock(
-        return_value="Evidência insuficiente para esta pergunta"
-    )
+    rag.generate_response = AsyncMock(return_value="Evidência insuficiente para esta pergunta")
     return rag
 
 
@@ -68,9 +66,7 @@ async def test_handle_chat_no_user_no_persistence(chat_service, db_session):
 
 
 @pytest.mark.asyncio
-async def test_handle_chat_with_user_creates_conversation(
-    chat_service, db_session, user
-):
+async def test_handle_chat_with_user_creates_conversation(chat_service, db_session, user):
     req = ChatRequest(message="oi")
     out = await chat_service.handle_chat(req, db_session, user_id=user.id)
     assert out.conversation_id
@@ -97,9 +93,7 @@ async def test_handle_chat_provider_fallback(chat_service, db_session, fake_rag)
 
 
 @pytest.mark.asyncio
-async def test_handle_chat_with_sources_and_persistence(
-    chat_service, db_session, user, fake_rag
-):
+async def test_handle_chat_with_sources_and_persistence(chat_service, db_session, user, fake_rag):
     src = SourceReference(
         document_name="f.pdf",
         page=1,
@@ -109,9 +103,7 @@ async def test_handle_chat_with_sources_and_persistence(
         chunk_index=0,
     )
     fake_rag.retrieve_relevant_context = AsyncMock(return_value=[src])
-    fake_rag.generate_response = AsyncMock(
-        return_value='- Conduta | Evidência: "febre alta"'
-    )
+    fake_rag.generate_response = AsyncMock(return_value='- Conduta | Evidência: "febre alta"')
     req = ChatRequest(message="oi")
     out = await chat_service.handle_chat(req, db_session, user_id=user.id)
     assert out.sources
@@ -119,20 +111,14 @@ async def test_handle_chat_with_sources_and_persistence(
 
 
 @pytest.mark.asyncio
-async def test_retrieve_sources_with_chroma_failure(
-    chat_service, db_session, fake_rag, doc_with_chunks
-):
+async def test_retrieve_sources_with_chroma_failure(chat_service, db_session, fake_rag, doc_with_chunks):
     fake_rag.retrieve_relevant_context = AsyncMock(side_effect=RuntimeError("x"))
-    out = await chat_service._retrieve_sources(
-        db_session, "febre", document_id=doc_with_chunks.id
-    )
+    out = await chat_service._retrieve_sources(db_session, "febre", document_id=doc_with_chunks.id)
     assert isinstance(out, list)
 
 
 @pytest.mark.asyncio
-async def test_retrieve_sources_with_reranker(
-    chat_service, db_session, fake_rag, doc_with_chunks
-):
+async def test_retrieve_sources_with_reranker(chat_service, db_session, fake_rag, doc_with_chunks):
     rer = MagicMock()
     rer.available = True
     rer.name = "fake"
@@ -147,26 +133,18 @@ def test_retrieve_from_db_fallback(chat_service, db_session, doc_with_chunks):
     assert any(s.text_snippet for s in out)
 
 
-def test_retrieve_from_db_fts_failure_falls_back(
-    chat_service, db_session, doc_with_chunks
-):
+def test_retrieve_from_db_fts_failure_falls_back(chat_service, db_session, doc_with_chunks):
     """SQLite não suporta to_tsvector → fallback."""
     out = chat_service._retrieve_from_db(db_session, "febre", 5)
     assert isinstance(out, list)
 
 
-def test_retrieve_from_db_fts_with_doc_filter(
-    chat_service, db_session, doc_with_chunks
-):
-    out = chat_service._retrieve_from_db(
-        db_session, "febre", 5, document_id=doc_with_chunks.id
-    )
+def test_retrieve_from_db_fts_with_doc_filter(chat_service, db_session, doc_with_chunks):
+    out = chat_service._retrieve_from_db(db_session, "febre", 5, document_id=doc_with_chunks.id)
     assert isinstance(out, list)
 
 
-def test_retrieve_from_db_fallback_no_overlap(
-    chat_service, db_session, doc_with_chunks
-):
+def test_retrieve_from_db_fallback_no_overlap(chat_service, db_session, doc_with_chunks):
     out = chat_service._retrieve_from_db_fallback(db_session, "xyznonsense", 5)
     assert out == []
 
@@ -193,9 +171,7 @@ def test_rrf_merge(chat_service):
 
 
 def test_inject_inline_citations(chat_service):
-    src = SourceReference(
-        document_name="d", page=1, text_snippet="x", similarity_score=0.5, chunk_index=2
-    )
+    src = SourceReference(document_name="d", page=1, text_snippet="x", similarity_score=0.5, chunk_index=2)
     out = chat_service._inject_inline_citations("- bullet 1\n- bullet 2", [src])
     assert "[doc:" in out
     # idempotente
@@ -204,9 +180,7 @@ def test_inject_inline_citations(chat_service):
 
 
 def test_inject_inline_citations_no_chunk(chat_service):
-    src = SourceReference(
-        document_name="d", page=1, text_snippet="x", similarity_score=0.5
-    )
+    src = SourceReference(document_name="d", page=1, text_snippet="x", similarity_score=0.5)
     out = chat_service._inject_inline_citations("- bullet", [src])
     assert "[doc:" in out
 
@@ -220,11 +194,7 @@ def test_calculate_confidence_no_sources(chat_service):
 
 
 def test_calculate_confidence_with_sources(chat_service):
-    srcs = [
-        SourceReference(
-            document_name="d", page=1, text_snippet="x", similarity_score=0.5
-        )
-    ]
+    srcs = [SourceReference(document_name="d", page=1, text_snippet="x", similarity_score=0.5)]
     c = chat_service._calculate_confidence(srcs)
     assert 0 < c < 1
 

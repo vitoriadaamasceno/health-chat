@@ -86,9 +86,7 @@ def test_health_check_llm_not_configured(monkeypatch):
 
     monkeypatch.setattr(health_api.settings, "use_ollama", False)
     # has_external_llm é método — patch via type
-    monkeypatch.setattr(
-        type(health_api.settings), "has_external_llm", lambda self: True
-    )
+    monkeypatch.setattr(type(health_api.settings), "has_external_llm", lambda self: True)
     monkeypatch.setattr(health_api.settings, "openai_api_key", "")
 
     status, info = asyncio.run(health_api.check_llm())

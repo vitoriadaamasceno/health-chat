@@ -43,9 +43,7 @@ def test_run_with_fake_langgraph(monkeypatch):
                     current = START
                     visited = set()
                     while True:
-                        nxts = [
-                            b for a, b in edges if a == current and b not in visited
-                        ]
+                        nxts = [b for a, b in edges if a == current and b not in visited]
                         if not nxts:
                             break
                         nxt = nxts[0]

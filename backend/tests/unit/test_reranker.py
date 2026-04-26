@@ -4,9 +4,7 @@ from app.services import reranker as reranker_module
 
 
 def _make_source(text="hello", score=0.5):
-    return SourceReference(
-        document_name="d", page=1, text_snippet=text, similarity_score=score
-    )
+    return SourceReference(document_name="d", page=1, text_snippet=text, similarity_score=score)
 
 
 def test_null_reranker_returns_input():

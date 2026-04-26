@@ -36,12 +36,8 @@ class TestIsInsufficientEvidence:
 
     def test_detects_alternative_phrasing(self) -> None:
         guardrails = Guardrails()
-        assert guardrails.is_insufficient_evidence(
-            "Não encontrei evidência suficiente nos documentos."
-        )
+        assert guardrails.is_insufficient_evidence("Não encontrei evidência suficiente nos documentos.")
 
     def test_returns_false_for_grounded_answer(self) -> None:
         guardrails = Guardrails()
-        assert not guardrails.is_insufficient_evidence(
-            '- CID da sífilis congênita: A50 | Evidência: "CID-10 A50"'
-        )
+        assert not guardrails.is_insufficient_evidence('- CID da sífilis congênita: A50 | Evidência: "CID-10 A50"')

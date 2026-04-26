@@ -126,9 +126,7 @@ def test_build_prompt_with_template(service):
 
 
 def test_validate_strict_evidence_format(service):
-    answer = (
-        '- Conduta inicial: aferir sinais vitais | Evidência: "aferir sinais vitais"'
-    )
+    answer = '- Conduta inicial: aferir sinais vitais | Evidência: "aferir sinais vitais"'
     ctx = ["A enfermeira deve aferir sinais vitais ao receber paciente."]
     assert service._validate_strict_evidence_format(answer, ctx) is True
 
@@ -140,18 +138,12 @@ def test_validate_strict_invalid_cases(service):
     assert service._validate_strict_evidence_format(long_answer, ["x"]) is False
     invalid_format = "- bad bullet"
     assert service._validate_strict_evidence_format(invalid_format, ["x"]) is False
-    boilerplate = (
-        '- informação extraída do documento | Evidência: "trecho longo demais aqui"'
-    )
-    assert (
-        service._validate_strict_evidence_format(boilerplate, ["trecho longo"]) is False
-    )
+    boilerplate = '- informação extraída do documento | Evidência: "trecho longo demais aqui"'
+    assert service._validate_strict_evidence_format(boilerplate, ["trecho longo"]) is False
     quote_too_short = '- valid assertion | Evidência: "abc"'
     assert service._validate_strict_evidence_format(quote_too_short, ["abc"]) is False
     quote_not_in_ctx = '- valid assertion | Evidência: "snippet enorme inexistente"'
-    assert (
-        service._validate_strict_evidence_format(quote_not_in_ctx, ["outro"]) is False
-    )
+    assert service._validate_strict_evidence_format(quote_not_in_ctx, ["outro"]) is False
 
 
 def test_strict_fallback_no_context(service):
@@ -315,12 +307,7 @@ async def test_embed_and_store_no_chunks(service):
 @pytest.mark.asyncio
 async def test_embed_and_store_no_collection(service, hash_provider):
     service.collection = None
-    assert (
-        await service.embed_and_store_document(
-            "d", [{"chunk_index": 0, "text": "t", "page_number": 1}], "n"
-        )
-        == 0
-    )
+    assert await service.embed_and_store_document("d", [{"chunk_index": 0, "text": "t", "page_number": 1}], "n") == 0
 
 
 @pytest.mark.asyncio
@@ -360,9 +347,7 @@ async def test_retrieve_embed_failure(service):
 
 @pytest.mark.asyncio
 async def test_retrieve_with_filters_and_dedup(service, fake_collection):
-    out = await service.retrieve_relevant_context(
-        "febre", top_k=2, document_id="id1", user_id="u1"
-    )
+    out = await service.retrieve_relevant_context("febre", top_k=2, document_id="id1", user_id="u1")
     assert isinstance(out, list)
 
 

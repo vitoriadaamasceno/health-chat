@@ -6,9 +6,7 @@ from app.services.source_filter import SourceFilter
 
 
 def _src(text="conduta hidratação aferir", score=0.5):
-    return SourceReference(
-        document_name="d", page=1, text_snippet=text, similarity_score=score
-    )
+    return SourceReference(document_name="d", page=1, text_snippet=text, similarity_score=score)
 
 
 def test_invalid_threshold():

@@ -96,25 +96,17 @@ async def test_retrieve_dedup_low_score_filter(monkeypatch, service):
 
 
 @pytest.mark.asyncio
-async def test_generate_response_strict_invalid_falls_back_insufficient(
-    service, monkeypatch
-):
+async def test_generate_response_strict_invalid_falls_back_insufficient(service, monkeypatch):
     """strict_fallback inválido -> retorna 'Evidência insuficiente'."""
     service.openai_client = None
-    monkeypatch.setattr(
-        service, "_generate_with_ollama", MagicMock(side_effect=RuntimeError("x"))
-    )
+    monkeypatch.setattr(service, "_generate_with_ollama", MagicMock(side_effect=RuntimeError("x")))
     monkeypatch.setattr(service, "_strict_fallback", lambda q, ctx: "inválido")
-    out = await service.generate_response(
-        "febre alta", ["febre alta sintoma comum"], strict_mode=True
-    )
+    out = await service.generate_response("febre alta", ["febre alta sintoma comum"], strict_mode=True)
     assert "Evidência insuficiente" in out
 
 
 @pytest.mark.asyncio
-async def test_generate_response_openai_then_ollama_fallback_strict_invalid(
-    service, monkeypatch
-):
+async def test_generate_response_openai_then_ollama_fallback_strict_invalid(service, monkeypatch):
     service.openai_client = MagicMock()
     monkeypatch.setattr(service, "_generate_with_openai", lambda p: "x")
     monkeypatch.setattr(service, "_generate_with_ollama", lambda p: "y")
@@ -128,21 +120,15 @@ async def test_generate_response_openai_then_ollama_fallback_strict_invalid(
 
 
 @pytest.mark.asyncio
-async def test_generate_response_openai_fallback_to_ollama_success(
-    service, monkeypatch
-):
+async def test_generate_response_openai_fallback_to_ollama_success(service, monkeypatch):
     service.openai_client = MagicMock()
-    monkeypatch.setattr(
-        service, "_generate_with_openai", MagicMock(side_effect=RuntimeError("x"))
-    )
+    monkeypatch.setattr(service, "_generate_with_openai", MagicMock(side_effect=RuntimeError("x")))
     monkeypatch.setattr(
         service,
         "_generate_with_ollama",
         lambda p: "febre alta sintoma comum exatamente igual",
     )
-    out = await service.generate_response(
-        "febre alta", ["febre alta sintoma comum exatamente"], use_ollama=False
-    )
+    out = await service.generate_response("febre alta", ["febre alta sintoma comum exatamente"], use_ollama=False)
     assert "febre" in out.lower()
 
 
@@ -158,9 +144,7 @@ def chat_service():
 
 
 def test_inject_inline_citations_idempotent_else_branch(chat_service):
-    src = SourceReference(
-        document_name="d", page=1, text_snippet="x", similarity_score=0.5, chunk_index=0
-    )
+    src = SourceReference(document_name="d", page=1, text_snippet="x", similarity_score=0.5, chunk_index=0)
     marker = " [doc:d p.1 chunk:0]"
     line = f"- bullet{marker}"
     out = chat_service._inject_inline_citations(line, [src])
@@ -202,9 +186,7 @@ def test_retrieve_from_db_fts_branch_doc_filter(chat_service, db_session):
     )
     db_session.add(doc)
     db_session.commit()
-    db_session.add(
-        DocumentChunk(document_id=doc.id, chunk_index=0, text="t", page_number=1)
-    )
+    db_session.add(DocumentChunk(document_id=doc.id, chunk_index=0, text="t", page_number=1))
     db_session.commit()
     try:
         chat_service._retrieve_from_db_fts(db_session, "x", 5, document_id=doc.id)

@@ -71,9 +71,7 @@ def admin_user(client):
 
 @pytest.fixture
 def auth_header(admin_user):
-    token = jwt.encode(
-        {"sub": admin_user.id}, settings.secret_key, algorithm=settings.algorithm
-    )
+    token = jwt.encode({"sub": admin_user.id}, settings.secret_key, algorithm=settings.algorithm)
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -193,9 +191,7 @@ class TestDocuments:
         c, _, _ = client
         from app.utils.validators import FileValidation
 
-        monkeypatch.setattr(
-            FileValidation, "validate_size", classmethod(lambda cls, n: False)
-        )
+        monkeypatch.setattr(FileValidation, "validate_size", classmethod(lambda cls, n: False))
         files = {"file": ("a.pdf", io.BytesIO(b"x"), "application/pdf")}
         resp = c.post("/api/documents/upload", files=files)
         assert resp.status_code == 413
@@ -217,9 +213,7 @@ class TestDocuments:
             "process_pdf_bytes",
             MagicMock(side_effect=RuntimeError("bad")),
         )
-        files = {
-            "file": ("doc.pdf", io.BytesIO(_minimal_pdf_bytes()), "application/pdf")
-        }
+        files = {"file": ("doc.pdf", io.BytesIO(_minimal_pdf_bytes()), "application/pdf")}
         resp = c.post("/api/documents/upload", files=files)
         assert resp.status_code == 400
 
@@ -227,24 +221,16 @@ class TestDocuments:
         c, _, _ = client
         from app.api import documents as docs_api
 
-        monkeypatch.setattr(
-            docs_api, "process_pdf_bytes", MagicMock(return_value=([], 0))
-        )
-        files = {
-            "file": ("doc.pdf", io.BytesIO(_minimal_pdf_bytes()), "application/pdf")
-        }
+        monkeypatch.setattr(docs_api, "process_pdf_bytes", MagicMock(return_value=([], 0)))
+        files = {"file": ("doc.pdf", io.BytesIO(_minimal_pdf_bytes()), "application/pdf")}
         resp = c.post("/api/documents/upload", files=files)
         assert resp.status_code == 200
         assert resp.json()["indexed"] is False
 
     def test_upload_chroma_failure(self, client, admin_user, monkeypatch):
         c, _, fake_rag = client
-        fake_rag.embed_and_store_document = AsyncMock(
-            side_effect=RuntimeError("chroma")
-        )
-        files = {
-            "file": ("doc.pdf", io.BytesIO(_minimal_pdf_bytes()), "application/pdf")
-        }
+        fake_rag.embed_and_store_document = AsyncMock(side_effect=RuntimeError("chroma"))
+        files = {"file": ("doc.pdf", io.BytesIO(_minimal_pdf_bytes()), "application/pdf")}
         resp = c.post("/api/documents/upload", files=files)
         assert resp.status_code == 200
 
@@ -253,9 +239,7 @@ class TestDocuments:
         u = User(email="r@r.com", hashed_password="h", is_active=True, is_admin=False)
         sess.add(u)
         sess.commit()
-        files = {
-            "file": ("doc.pdf", io.BytesIO(_minimal_pdf_bytes()), "application/pdf")
-        }
+        files = {"file": ("doc.pdf", io.BytesIO(_minimal_pdf_bytes()), "application/pdf")}
         resp = c.post("/api/documents/upload", files=files)
         assert resp.status_code == 200
 

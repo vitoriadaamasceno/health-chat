@@ -80,9 +80,7 @@ class TestOllama:
         p = OllamaEmbeddingProvider("http://x:1234/", "nomic-embed-text")
         fake_resp = MagicMock()
         fake_resp.json.return_value = {"embedding": [0.1] * 768}
-        monkeypatch.setattr(
-            emb_module.requests, "post", MagicMock(return_value=fake_resp)
-        )
+        monkeypatch.setattr(emb_module.requests, "post", MagicMock(return_value=fake_resp))
         out = p.embed(["hello"])
         assert len(out[0]) == 768
 
@@ -100,9 +98,7 @@ class TestOllama:
         p = OllamaEmbeddingProvider("http://x:1234", "nomic-embed-text")
         fake_resp = MagicMock()
         fake_resp.json.return_value = {"embedding": []}
-        monkeypatch.setattr(
-            emb_module.requests, "post", MagicMock(return_value=fake_resp)
-        )
+        monkeypatch.setattr(emb_module.requests, "post", MagicMock(return_value=fake_resp))
         with pytest.raises(RuntimeError):
             p.embed(["x"])
 
@@ -111,9 +107,7 @@ class TestOllama:
         monkeypatch.setattr(emb_module.settings, "embedding_cache_size", 1)
         fake_resp = MagicMock()
         fake_resp.json.return_value = {"embedding": [0.1] * 2}
-        monkeypatch.setattr(
-            emb_module.requests, "post", MagicMock(return_value=fake_resp)
-        )
+        monkeypatch.setattr(emb_module.requests, "post", MagicMock(return_value=fake_resp))
         p.embed(["a"])
         p.embed(["b"])
         assert len(p._cache) == 1
