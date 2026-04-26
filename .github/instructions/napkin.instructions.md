@@ -36,3 +36,7 @@ imediata. Não anuncie a leitura — apenas aplique o que está registrado.
 ## Pronto para escrever
 Se a napkin não existir, crie `.napkin/napkin.md` usando a estrutura
 descrita na skill `napkin` (`.github/skills/napkin/SKILL.md`).
+
+> **Override de caminho:** o `SKILL.md` upstream menciona `.claude/napkin.md`.
+> Neste repositório o caminho canônico é `.napkin/napkin.md` — esta
+> instruction prevalece (precedência: instruction escopada > skill).

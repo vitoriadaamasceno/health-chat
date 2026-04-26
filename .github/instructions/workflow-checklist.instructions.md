@@ -17,11 +17,13 @@ job `test-and-eval`:
 docker compose run --rm --entrypoint "" backend sh -c \
   "cd /app && flake8 . --select=E9,F63,F7,F82 && black --check app tests"
 
-# Unit + integração
+# Unit + integração (com gate de cobertura mínima 90% via .coveragerc)
 docker compose run --rm --entrypoint "" \
   -v "$PWD/backend/tests:/app/tests" \
   -v "$PWD/backend/pytest.ini:/app/pytest.ini" \
-  -e PYTHONPATH=/app backend pytest -q -m "not e2e"
+  -v "$PWD/backend/.coveragerc:/app/.coveragerc" \
+  -e PYTHONPATH=/app backend pytest -q -m "not e2e" \
+  --cov=app --cov-report=term-missing
 
 # Eval smoke (golden set)
 docker compose run --rm --entrypoint "" backend python -m evaluation.run_local_eval

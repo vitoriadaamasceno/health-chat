@@ -1,10 +1,8 @@
 """
 Test fixtures and configuration for pytest
 """
-import asyncio
 import sys
 from pathlib import Path
-from typing import Generator
 
 import pytest
 
@@ -13,12 +11,11 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 
-@pytest.fixture(scope="session")
-def event_loop():
-    """Create an instance of the default event loop for the test session."""
-    loop = asyncio.get_event_loop_policy().new_event_loop()
-    yield loop
-    loop.close()
+# NOTA: Não redefinir a fixture `event_loop` aqui.
+# Uma fixture session-scoped fecha o loop após o primeiro arquivo de teste
+# e quebra todos os testes async dos arquivos seguintes
+# (RuntimeError: Event loop is closed). Em pytest-asyncio>=0.23, deixar
+# a fixture default (function-scoped) é o comportamento correto.
 
 
 @pytest.fixture

@@ -1,106 +1,59 @@
-name: CI/CD Pipeline
+name: Docker Compose smoke
+
+# Verifica apenas que o stack completo sobe e o backend responde no /health.
+# Lint, testes unitários, cobertura (fail-under=90) e eval do RAG são executados
+# pelo workflow autoritativo `backend-ci.yml` (job `test-and-eval`).
+# Mantemos isto separado para detectar regressões de Dockerfile/compose sem
+# duplicar a suíte de testes.
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
   pull_request:
-    branches: [ main, develop ]
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: compose-smoke-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
+  compose-smoke:
+    name: docker compose up + healthcheck
     runs-on: ubuntu-latest
-    
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: chatbot_user
-          POSTGRES_PASSWORD: chatbot_pass
-          POSTGRES_DB: chatbot_db
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
+    timeout-minutes: 15
     steps:
-    - uses: actions/checkout@v3
-    
-    - name: Set up Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.11'
-        cache: 'pip'
-    
-    - name: Install backend dependencies
-      run: |
-        cd backend
-        pip install -r requirements.txt
-    
-    - name: Lint with flake8
-      run: |
-        cd backend
-        # stop the build if there are Python syntax errors or undefined names
-        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-        # exit-zero treats all errors as warnings
-        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
-    
-    - name: Format check with black
-      run: |
-        cd backend
-        black --check app tests
-    
-    - name: Type check with mypy
-      run: |
-        cd backend
-        mypy app --ignore-missing-imports || true
-    
-    - name: Run database migrations
-      run: |
-        cd backend
-        alembic upgrade head
-      env:
-        DATABASE_URL: postgresql+psycopg2://chatbot_user:chatbot_pass@localhost:5432/chatbot_db
+      - uses: actions/checkout@v4
 
-    - name: Run tests with pytest
-      run: |
-        cd backend
-        pytest tests/ --cov=app --cov-report=xml --cov-report=term-missing
-      env:
-        DATABASE_URL: postgresql://chatbot_user:chatbot_pass@localhost:5432/chatbot_db
-    
-    - name: Upload coverage reports
-      uses: codecov/codecov-action@v3
-      with:
-        file: ./backend/coverage.xml
-        flags: unittests
-        name: codecov-umbrella
+      - name: Prepare .env
+        run: cp .env.example .env
 
-  build:
-    needs: test
-    runs-on: ubuntu-latest
-    
-    steps:
-    - uses: actions/checkout@v3
-    
-    - name: Prepare .env
-      run: cp .env.example .env
+      - name: Build images
+        run: docker compose build
 
-    - name: Build Docker images
-      run: docker compose build
+      - name: Start stack
+        run: docker compose up -d
 
-    - name: Start services
-      run: |
-        docker compose up -d
-        sleep 30
+      - name: Wait for backend health
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/api/health | grep -q '"healthy"'; then
+              echo "Backend healthy after ${i} attempts"
+              exit 0
+            fi
+            echo "Waiting backend (${i}/30)..."
+            sleep 5
+          done
+          echo "Backend never became healthy" >&2
+          docker compose ps
+          docker compose logs backend --tail=200
+          exit 1
 
-    - name: Check service health
-      run: |
-        docker compose ps
-        curl -f http://localhost:8000/api/health || exit 1
+      - name: Show service status
+        if: always()
+        run: docker compose ps
 
-    - name: Stop services
-      if: always()
-      run: docker compose down -v --remove-orphans
+      - name: Tear down
+        if: always()
+        run: docker compose down -v --remove-orphans

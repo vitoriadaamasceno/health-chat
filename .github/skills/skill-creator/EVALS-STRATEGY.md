@@ -150,10 +150,8 @@ When does the team decide to launch Full evals?
 
 ## 🔗 References
 
-- Parent: [.github/skills/README.md](../README.md)
 - Implementation: [skill-creator SKILL.md](./SKILL.md)
-- Issue tracker: [#497 feat(skill-creator)](https://github.com/casas-bahia-banqi/cdc-btg/pull/497)
-- Napkin reference: [.napkin/napkin.md](../../.napkin/napkin.md)
+- Napkin reference: [.napkin/napkin.md](../../../.napkin/napkin.md)
 
 ---
 

@@ -8,6 +8,9 @@ information here is missing, incomplete, or proven wrong by a command output.
 > Para regras escopadas por área (backend, RAG services, tests, frontend, docs),
 > os arquivos em [`.github/instructions/`](instructions/) são carregados
 > automaticamente via `applyTo` glob.
+>
+> **Visão geral do sistema de IA deste repo:** [`.github/README.md`](README.md)
+> — explica estrutura, convenções de naming, layout de arquivos, e como o Copilot consome estes arquivos.
 
 ## 1. Repository summary
 
@@ -18,7 +21,7 @@ information here is missing, incomplete, or proven wrong by a command output.
   - Backend: **FastAPI 0.109**, SQLAlchemy 2, Alembic, Pydantic v2, slowapi (rate limit),
     LangChain 0.1, ChromaDB 0.4, OpenAI / Ollama, structlog, pytest, OCR via pytesseract.
   - Frontend: **Streamlit 1.28.1** (pinned — do not bump without an ADR; see
-    [docs/adr/0002-streamlit-1.28-stream-fallback.md](docs/adr/0002-streamlit-1.28-stream-fallback.md)).
+    [docs/adr/0002-streamlit-1.28-stream-fallback.md](../docs/adr/0002-streamlit-1.28-stream-fallback.md)).
 - **Orchestration:** Docker Compose (5 services: `backend`, `frontend`, `postgres`,
   `chroma`, `ollama`).
 - **Repo size:** small/medium (~2 deployable apps + docs + alembic migrations).
@@ -85,14 +88,14 @@ docker compose run --rm --entrypoint "" backend python -m evaluation.run_local_e
 
 E2E (opt-in locally, runs in CI on `main` pushes / `workflow_dispatch` / PRs labeled
 `run-e2e`). Requires the full stack up + the PDF `guia-vigilancia-saude.pdf` at repo
-root. See exact command in [README.md](README.md) "Qualidade" section. To force the E2E
+root. See exact command in [README.md](../README.md) "Qualidade" section. To force the E2E
 on a PR, add the label `run-e2e`.
 
 ### 2.3 Lint / format / type-check
 
 `backend/requirements.txt` ships `black 23.12.1`, `flake8 6.1.0`, `isort 5.13.2`,
 `mypy 1.7.1`. There is no pre-configured project file (no `pyproject.toml`, no
-`.flake8`). The CI workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs:
+`.flake8`). The CI workflow [`.github/workflows/ci.yml`](workflows/ci.yml) runs:
 
 ```bash
 flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics  # blocking
@@ -109,29 +112,29 @@ docker compose run --rm --entrypoint "" backend sh -c \
 
 ### 2.4 CI pipelines (replicate locally before pushing)
 
-There are **two** workflows — both run on push/PR to `main` (and `ci.yml` also `develop`):
+Dois workflows complementares (sem duplicação de testes desde 2026-04-25):
 
-1. [`.github/workflows/backend-ci.yml`](.github/workflows/backend-ci.yml) — the
-   authoritative one. Has two jobs and a `concurrency` group that cancels in-flight runs:
-   - **`test-and-eval`** (always): spins up Postgres on `localhost:5432`, installs
-     `backend/requirements.txt`, runs `pytest -q` then
-     `python -m evaluation.run_local_eval`. Env: `EMBEDDING_PROVIDER=hash`,
-     `AUTH_ENABLED=false`,
+1. [`.github/workflows/backend-ci.yml`](workflows/backend-ci.yml) —
+   **autoritativo** para qualidade do backend. `concurrency` group cancela runs
+   obsoletos. Dois jobs:
+   - **`test-and-eval`** (sempre): sobe Postgres em `localhost:5432`, instala
+     `backend/requirements.txt`, roda **flake8 (bloqueante) + black --check +
+     mypy (advisory) + pytest com `--cov=app` + Codecov upload + eval smoke**.
+     Env: `EMBEDDING_PROVIDER=hash`, `AUTH_ENABLED=false`,
      `DATABASE_URL=postgresql+psycopg2://chatbot:chatbot@localhost:5432/chatbot`,
-     `CHROMADB_HOST=localhost`, `CHROMADB_PORT=8000`. **Note:** there is no real Chroma
-     container in this job — code paths that hit Chroma must tolerate absence (the
-     `hash` embedding provider + tests are designed for this).
-   - **`e2e`** (gated): `needs: test-and-eval`, `timeout-minutes: 30`. Runs only on
-     pushes to `main`, `workflow_dispatch`, or PRs with the `run-e2e` label. Brings up
-     the full Docker Compose stack, pulls `llama3.2:1b` in the `chatbot-ollama`
-     container, mounts the reference PDF and runs `pytest tests/e2e -m e2e` with
-     `RUN_E2E=1` and `BACKEND_URL=http://backend:8000`. On failure, dumps logs from
-     all 5 services to `e2e-logs/` and uploads them as an artifact
-     (`e2e-logs-<run_id>`, retained 7 days). Always tears down with
-     `docker compose down -v --remove-orphans`.
-2. [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — additionally runs flake8,
-   black, mypy, coverage upload, and a Docker compose smoke. It uses
-   `docker-compose` (v1 syntax). Keep both green.
+     `CHROMADB_HOST=localhost`, `CHROMADB_PORT=8000`. **Sem container Chroma
+     real** — código deve tolerar a ausência.
+     **Gate de cobertura mínima = 90%**, definido em
+     [`backend/.coveragerc`](../backend/.coveragerc) (`[report] fail_under = 90`).
+     Para subir o piso, editar SOMENTE o `.coveragerc` (CI e local herdam).
+   - **`e2e`** (gateado): `needs: test-and-eval`, `timeout-minutes: 30`. Só
+     roda em push para `main`, `workflow_dispatch`, ou PRs com label
+     `run-e2e`. Sobe stack completo, faz pull do `llama3.2:1b`, roda
+     `pytest tests/e2e -m e2e`. Em failure, dump de logs como artifact
+     `e2e-logs-<run_id>` (7 dias). Sempre tear down com `docker compose down -v`.
+2. [`.github/workflows/ci.yml`](workflows/ci.yml) — **somente** smoke
+   do `docker compose up` + healthcheck do backend. Não duplica testes nem
+   lint. Existe para detectar regressões de Dockerfile/compose.
 
 To reproduce CI locally without Docker:
 
@@ -139,9 +142,12 @@ To reproduce CI locally without Docker:
 cd backend
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-EMBEDDING_PROVIDER=hash AUTH_ENABLED=false pytest -q
+EMBEDDING_PROVIDER=hash AUTH_ENABLED=false pytest -q --cov=app --cov-report=term-missing
 EMBEDDING_PROVIDER=hash python -m evaluation.run_local_eval
 ```
+
+O `.coveragerc` aplica `fail_under = 90` automaticamente — falhar a meta
+bloqueia o pipeline.
 
 ### 2.5 Common errors & fixes
 
@@ -197,10 +203,11 @@ docs/
 ```
 
 Notes:
-- There is a leftover empty `backend/backend/` directory in the tree — ignore it.
 - `uploads/` is a runtime volume; do not commit user PDFs there.
-- The `.napkin/` folder belongs to the local "napkin" skill — do not modify unless that
-  is the explicit task.
+- O runbook curado vive em `.napkin/napkin.md` (não `.claude/napkin.md` como o
+  upstream da skill sugere). A skill `napkin` é adaptada para este repo via
+  [`.github/instructions/napkin.instructions.md`](instructions/napkin.instructions.md);
+  edite o runbook normalmente, mas não toque em `.github/skills/napkin/SKILL.md`.
 
 ## 4. Conventions to follow (from CONTRIBUTING.md and ADR 0003)
 

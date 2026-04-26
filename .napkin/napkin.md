@@ -7,15 +7,21 @@
 - Toda entrada: `[YYYY-MM-DD]` + título + linha `Do instead:`.
 
 ## Execution & Validation (Highest Priority)
-1. **[2026-04-25] Sempre rodar testes/lint via Docker compose, não venv local**
-   Do instead: `docker compose run --rm --entrypoint "" -v "$PWD/backend/tests:/app/tests" -v "$PWD/backend/pytest.ini:/app/pytest.ini" -e PYTHONPATH=/app backend pytest -q -m "not e2e"`.
-2. **[2026-04-25] Antes de qualquer `docker compose up`, garantir `.env`**
+1. **[2026-04-25] Cobertura mínima 90% — gate centralizado em `backend/.coveragerc`**
+   Do instead: rodar com `--cov=app` (qualquer invocação herda `fail_under = 90` do `.coveragerc`). Para subir o piso, editar **somente** `backend/.coveragerc` (CI e local lêem o mesmo arquivo). Não duplicar `--cov-fail-under` em workflow.
+2. **[2026-04-25] Workflow autoritativo de testes é `backend-ci.yml`; `ci.yml` é só smoke do compose**
+   Do instead: lint + pytest + cov (≥90) + eval ⇒ `backend-ci.yml` (`test-and-eval`). `ci.yml` (`compose-smoke`) só sobe o stack e checa `/api/health`. Não reintroduzir testes em `ci.yml`.
+3. **[2026-04-25] Não redefinir fixture `event_loop` em `tests/conftest.py`**
+   Do instead: deixar a fixture default do pytest-asyncio (function-scoped). Uma `event_loop` session-scoped fecha o loop após o 1º arquivo e dispara cascata `RuntimeError: Event loop is closed` (49 falhas falsas).
+4. **[2026-04-25] Sempre rodar testes/lint via Docker compose, não venv local**
+   Do instead: `docker compose run --rm --entrypoint "" -v "$PWD/backend/tests:/app/tests" -v "$PWD/backend/pytest.ini:/app/pytest.ini" -v "$PWD/backend/.coveragerc:/app/.coveragerc" -e PYTHONPATH=/app backend pytest -q -m "not e2e" --cov=app --cov-report=term-missing`.
+5. **[2026-04-25] Antes de qualquer `docker compose up`, garantir `.env`**
    Do instead: `[ -f .env ] || cp .env.example .env` e só então `docker compose up -d --build`.
-3. **[2026-04-25] Formatar `.py`: ordem é `isort` → `black` E sempre montar volumes do host**
-   Do instead: `docker compose run --rm --entrypoint "" -v "$PWD/backend/app:/app/app" -v "$PWD/backend/tests:/app/tests" backend sh -c "cd /app && isort app tests && black app tests"`. Sem os mounts, o reformat fica no container efêmero e o `black --check` local mente "verde". `isort` antes de `black` porque `isort` pode quebrar formatação que `black` corrige depois. Versão pinada `black==23.12.1`; não criar `pyproject.toml`/`.flake8` sem ADR.
-4. **[2026-04-25] Lint bloqueante do CI usa subset de flake8 + black --check**
+6. **[2026-04-25] Formatar `.py`: ordem é `isort` → `black` E sempre montar volumes do host**
+   Do instead: `docker compose run --rm --entrypoint "" -v "$PWD/backend/app:/app/app" -v "$PWD/backend/tests:/app/tests" backend sh -c "cd /app && isort app tests && black app tests"`. Sem os mounts, o reformat fica no container efêmero e o `black --check` local mente "verde". `isort` antes de `black`. Versão pinada `black==23.12.1`; não criar `pyproject.toml`/`.flake8` sem ADR.
+7. **[2026-04-25] Lint bloqueante do CI usa subset de flake8 + black --check**
    Do instead: `docker compose run --rm --entrypoint "" backend sh -c "cd /app && flake8 . --select=E9,F63,F7,F82 && black --check app tests"`.
-5. **[2026-04-25] Rodar eval golden set após mexer em RAG**
+8. **[2026-04-25] Rodar eval golden set após mexer em RAG**
    Do instead: `docker compose run --rm --entrypoint "" backend python -m evaluation.run_local_eval`.
 
 ## RAG Pipeline Guardrails

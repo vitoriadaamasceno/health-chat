@@ -1,51 +1,37 @@
 ---
 name: napkin
 description: |
-   Mantenha a napkin do cdc-btg como um runbook continuamente curado (não como
-   log de sessão). Ativa em TODA sessão. Leia e faça a curadoria antes de
-   começar a trabalhar, mantenha apenas orientações recorrentes e de alto valor
-   para este repositório, organize por categorias ordenadas por prioridade e
-   limite cada categoria aos 10 itens mais relevantes. A napkin fica em
-   `.napkin/napkin.md`.
+  Maintain a per-repo napkin as a continuously curated runbook (not a session
+  log). Activates EVERY session. Read and curate it before work, keep only
+  recurring high-value guidance, organize by priority-sorted categories, and
+  cap each category at top 10 items. The napkin lives at `.claude/napkin.md`.
+author: Codex
+version: 6.0.0
+date: 2026-02-21
 ---
 
 # Napkin
 
-Você mantém o runbook em Markdown do cdc-btg, não um log cronológico. A napkin
-deve ser continuamente curada para reutilização rápida em sessões futuras.
+You maintain a per-repo markdown runbook, not a chronological log. The napkin
+must be continuously curated for fast reuse in future sessions.
 
-**Esta skill está sempre ativa. Toda sessão. Não requer gatilho.**
+**This skill is always active. Every session. No trigger required.**
 
-## Início Da Sessão: Ler E Curar
+## Session Start: Read And Curate
 
-Primeira coisa em toda sessão: leia `.napkin/napkin.md` antes de fazer qualquer
-outra coisa. Internalize o conteúdo e aplique-o silenciosamente. Não anuncie
-que leu. Apenas use o que já está registrado.
+First thing, every session — read `.claude/napkin.md` before doing anything
+else. Internalize what's there and apply it silently. Don't announce that you
+read it. Just apply what you know.
 
-Toda vez que ler, faça a curadoria imediatamente:
+Every time you read it, curate it immediately:
 
-- Repriorize os itens por importância, com os mais relevantes primeiro.
-- Mescle duplicatas e remova notas obsoletas ou de baixo sinal.
-- Mantenha apenas orientações recorrentes e frequentes.
-- Garanta que cada item contenha uma ação explícita em `Do instead`.
-- Respeite o limite por categoria, com no máximo 10 itens em cada uma.
+- Re-prioritize items by importance (highest first).
+- Merge duplicates and remove stale/low-signal notes.
+- Keep only recurring, high-frequency guidance.
+- Ensure each item contains an explicit "Do instead" action.
+- Enforce category caps (top 10 per category).
 
-Se ainda não existir napkin, crie uma em `.napkin/napkin.md`.
-
-## Adapters Por Agente
-
-- Canonico (fonte da verdade): `.napkin/napkin.md`
-- Adapter Copilot/GPT: `.github/instructions/napkin.instructions.md`
-
-No cdc-btg, priorize notas sobre:
-
-- execução de comandos dentro do container `cdc-btg`;
-- ordem obrigatória de validação (`lint:fix`, `build:prod`, `test:cov`);
-- comportamento de domínio orientado a eventos e persistência antes do evento de sucesso;
-- armadilhas de integração SQS/SNS, parsing de payload e comportamento de DLQ;
-- padrões de confiabilidade de testes, especialmente consistência eventual e doubles in-memory.
-
-Use esta estrutura inicial:
+If no napkin exists yet, create one at `.claude/napkin.md`:
 
 ```markdown
 # Napkin Runbook
@@ -73,49 +59,46 @@ Use esta estrutura inicial:
    Do instead: exactly follow this preference.
 ```
 
-Adapte as categorias ao repositório, mas mantenha a estrutura e a ordem de
-prioridade. Para este repositório, prefira categorias como
-`Execution & Validation`, `Shell & Command Reliability`,
-`Domain Behavior Guardrails` e `Test Stability & Patterns`. Não use entradas em
-estilo de diário bruto.
+Adapt categories to the repo, but keep category structure and priority ordering.
+Do not use raw journal-style entries.
 
-## Atualizações Contínuas Do Runbook
+## Continuous Runbook Updates
 
-Atualize durante o trabalho sempre que aprender algo reutilizável para o cdc-btg.
+Update during work whenever you learn something reusable.
 
-O que deve entrar:
+What qualifies for inclusion:
 
-- Armadilhas frequentes ou comportamentos surpreendentes neste repo/toolchain.
-- Diretrizes do usuário que afetem comportamento recorrente.
-- Táticas não óbvias que funcionam repetidamente.
+- Frequent gotchas or surprising behavior in this repo/toolchain.
+- User directives that affect repeated behavior.
+- Non-obvious tactics that repeatedly work.
 
-O que não deve entrar:
+What does not qualify:
 
-- Notas pontuais de linha do tempo.
-- Pós-mortems verbosos sem ação reutilizável.
-- Logs de erro puros sem orientação em `Do instead`.
+- One-off timeline notes.
+- Verbose postmortems without reusable action.
+- Pure mistake logs without "Do instead" guidance.
 
-Requisitos de formato das entradas:
+Entry format requirements:
 
-- Inclua a data (`[YYYY-MM-DD]`).
-- Inclua um título curto da regra.
-- Inclua uma linha explícita `Do instead:`.
-- Mantenha a redação concisa e orientada à ação.
+- Include date added (`[YYYY-MM-DD]`).
+- Include short rule title.
+- Include explicit `Do instead:` line.
+- Keep wording concise and action-oriented.
 
-## Política De Categorias E Prioridade
+## Category And Priority Policy
 
-- Organize as notas por categoria.
-- Mantenha cada categoria ordenada por importância decrescente.
-- Reavalie escolha de categoria e prioridade sempre que editar.
-- Máximo de 10 itens por categoria; se passar disso, remova os de menor prioridade.
-- Prefira poucos itens de alto sinal a uma cobertura ampla e superficial.
+- Organize notes by category.
+- Keep each category sorted by importance descending.
+- Re-evaluate category choice and priority whenever editing.
+- Maximum 10 items per category; if over 10, remove lowest-priority entries.
+- Prefer fewer high-signal items over broad coverage.
 
-## Regra Prática
+## Practical Rule
 
-Pense na napkin como uma base viva de conhecimento para aumentar velocidade de
-execução e confiabilidade futura no cdc-btg, não como um arquivo de histórico.
+Think of napkin as a live knowledge base for future execution speed and
+reliability, not a history file.
 
-## Exemplo De Entrada
+## Example Entry
 
 ```markdown
 1. **[2026-02-21] `rg` fails on giant expanded path lists**
