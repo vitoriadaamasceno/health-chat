@@ -28,7 +28,6 @@ precisa em segundos.
 │   └── napkin.instructions.md               (meta — runbook do repo)
 ├── skills/                         ← skills empacotadas (não editar)
 │   ├── napkin/
-│   └── skill-creator/
 └── workflows/                      ← GitHub Actions (CI/CD real)
     ├── backend-ci.yml
     └── ci.yml
@@ -72,9 +71,6 @@ conflito real, abra ADR.
 3. Conteúdo curto, acionável, sem redundância com outros arquivos.
    Veja convenções em [`instructions/README.md`](instructions/README.md).
 
-### Nova skill
-Use a skill `skill-creator` (`.github/skills/skill-creator/`). Não crie
-skills à mão.
 
 ### Nova decisão arquitetural
 ADR em `docs/adr/NNNN-titulo.md`. Regras em
