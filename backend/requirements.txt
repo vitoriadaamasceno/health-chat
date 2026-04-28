@@ -23,7 +23,7 @@ pdfplumber==0.10.3
 # OCR fallback (used by app.services.chunking when PDF page has no embedded text)
 # Requires tesseract-ocr installed in the system (see Dockerfile).
 pytesseract==0.3.10
-pillow==10.2.0
+pillow==12.2.0
 
 # LLM & Embeddings
 openai==1.10.0
