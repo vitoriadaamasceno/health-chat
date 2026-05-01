@@ -1,7 +1,7 @@
 """Unit tests for ``app.services.guardrails``."""
 from __future__ import annotations
 
-from app.services.guardrails import Guardrails
+from app.services.services_of_chat.guardrails import Guardrails
 
 
 class TestSanitizeUserMessage:

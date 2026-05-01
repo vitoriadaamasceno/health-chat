@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from app.models.schemas import SourceReference
-from app.services.source_filter import SourceFilter
+from app.services.services_of_chat.source_filter import SourceFilter
 
 
 def _source(text: str, score: float = 0.5, name: str = "doc.pdf") -> SourceReference:

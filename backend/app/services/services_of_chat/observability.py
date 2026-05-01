@@ -6,7 +6,7 @@ be ingested by Langfuse, Phoenix or any log aggregator.
 
 Usage:
 
-    from app.services.observability import trace_step
+    from app.services.services_of_chat.observability import trace_step
 
     with trace_step("retrieve", query=q, top_k=5) as span:
         sources = retrieve(...)

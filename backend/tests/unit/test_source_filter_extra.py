@@ -2,7 +2,7 @@
 import pytest
 
 from app.models.schemas import SourceReference
-from app.services.source_filter import SourceFilter
+from app.services.services_of_chat.source_filter import SourceFilter
 
 
 def _src(text="conduta hidratação aferir", score=0.5):

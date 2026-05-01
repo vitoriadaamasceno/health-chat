@@ -2,7 +2,7 @@
 import sys
 import types
 
-from app.services.langgraph_flow import LangGraphFlow
+from app.services.services_of_chat.langgraph_flow import LangGraphFlow
 
 
 def _build_flow():

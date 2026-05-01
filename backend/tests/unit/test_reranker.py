@@ -1,6 +1,6 @@
 """Cobertura de app.services.reranker."""
 from app.models.schemas import SourceReference
-from app.services import reranker as reranker_module
+from app.services.services_of_chat import reranker as reranker_module
 
 
 def _make_source(text="hello", score=0.5):

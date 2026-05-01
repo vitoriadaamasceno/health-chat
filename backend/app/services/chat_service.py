@@ -12,11 +12,11 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models.database import Conversation, Document, DocumentChunk, Message, MessageSource
 from app.models.schemas import ChatRequest, ChatResponse, SourceReference
-from app.services.guardrails import Guardrails
-from app.services.observability import trace_step
 from app.services.rag_service import RAGService
-from app.services.reranker import build_reranker
-from app.services.source_filter import SourceFilter
+from app.services.services_of_chat.guardrails import Guardrails
+from app.services.services_of_chat.observability import trace_step
+from app.services.services_of_chat.reranker import build_reranker
+from app.services.services_of_chat.source_filter import SourceFilter
 
 logger = logging.getLogger(__name__)
 

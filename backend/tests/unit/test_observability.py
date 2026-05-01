@@ -1,7 +1,7 @@
 """Cobertura de app.services.observability.trace_step."""
 import logging
 
-from app.services.observability import current_trace_id, trace_step
+from app.services.services_of_chat.observability import current_trace_id, trace_step
 
 
 def test_trace_step_ok(caplog):
