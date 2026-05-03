@@ -146,6 +146,25 @@ def test_validate_strict_invalid_cases(service):
     assert service._validate_strict_evidence_format(quote_not_in_ctx, ["outro"]) is False
 
 
+def test_validate_strict_when_quote_match_missing(service, monkeypatch):
+    original_search = rs_module.re.search
+
+    def fake_search(pattern, text):
+        if isinstance(pattern, str) and 'Evidência:\\s*"([^\"]+)"' in pattern:
+            return None
+        return original_search(pattern, text)
+
+    monkeypatch.setattr(rs_module.re, "search", fake_search)
+    answer = '- Conduta inicial: aferir sinais vitais | Evidência: "aferir sinais vitais"'
+    ctx = ["A enfermeira deve aferir sinais vitais ao receber paciente."]
+    assert service._validate_strict_evidence_format(answer, ctx) is False
+
+
+def test_extract_literal_quotes(service):
+    answer = '- Achado A | Evidência: "trecho um"\n- Achado B | Evidência: "trecho dois"'
+    assert service._extract_literal_quotes(answer) == ["trecho um", "trecho dois"]
+
+
 def test_strict_fallback_no_context(service):
     out = service._strict_fallback("q", [])
     assert "Evidência insuficiente" in out
@@ -158,6 +177,15 @@ def test_strict_fallback_with_sentences(service):
     ]
     out = service._strict_fallback("aferir hidratação", ctx)
     assert "Evidência" in out
+
+
+def test_strict_fallback_breaks_after_three_selected(service):
+    ctx = [
+        "febre alta exige avaliação rápida. febre alta pode indicar gravidade. "
+        "febre alta associada a dor requer atenção imediata. febre alta persistente deve ser investigada."
+    ]
+    out = service._strict_fallback("febre alta", ctx)
+    assert out.count("Evidência:") <= 3
 
 
 def test_strict_fallback_empty_sentences(service):
@@ -299,6 +327,17 @@ def test_rewrite_query_template_missing(service, monkeypatch, tmp_path):
     assert service.rewrite_query("q", history=["a"]) == "ok"
 
 
+def test_rewrite_query_uses_template(service, monkeypatch, tmp_path):
+    template = "HIST={history}\\nQ={query}"
+    (tmp_path / "rewrite_query.md").write_text(template, encoding="utf-8")
+    monkeypatch.setattr(rs_module, "_PROMPTS_DIR", tmp_path)
+    service.openai_client = None
+    monkeypatch.setattr(service, "_generate_with_ollama", lambda p: p)
+    out = service.rewrite_query("pergunta", history=["u: oi", "a: ola"])
+    assert "HIST=u: oi" in out
+    assert "Q=pergunta" in out
+
+
 @pytest.mark.asyncio
 async def test_embed_and_store_no_chunks(service):
     assert await service.embed_and_store_document("d", [], "n") == 0
@@ -408,6 +447,15 @@ async def test_generate_response_ollama_strict_invalid(service, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_generate_response_ollama_returns_non_grounded_when_not_strict(service, monkeypatch):
+    service.openai_client = None
+    monkeypatch.setattr(service, "_generate_with_ollama", lambda p: "resposta sem overlap")
+    monkeypatch.setattr(service, "_is_response_grounded", lambda a, c: False)
+    out = await service.generate_response("febre", ["febre alta sintoma comum"], strict_mode=False)
+    assert out == "resposta sem overlap"
+
+
+@pytest.mark.asyncio
 async def test_generate_response_ollama_failure_extractive(service, monkeypatch):
     service.openai_client = None
     monkeypatch.setattr(
@@ -439,6 +487,20 @@ async def test_generate_response_openai_path(service, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_generate_response_openai_returns_non_grounded_when_not_strict(service, monkeypatch):
+    service.openai_client = MagicMock()
+    monkeypatch.setattr(service, "_generate_with_openai", lambda p: "resposta openai sem overlap")
+    monkeypatch.setattr(service, "_is_response_grounded", lambda a, c: False)
+    out = await service.generate_response(
+        "febre alta",
+        ["febre alta sintoma comum"],
+        use_ollama=False,
+        strict_mode=False,
+    )
+    assert out == "resposta openai sem overlap"
+
+
+@pytest.mark.asyncio
 async def test_generate_response_openai_fails_then_ollama(service, monkeypatch):
     service.openai_client = MagicMock()
     monkeypatch.setattr(
@@ -456,6 +518,21 @@ async def test_generate_response_openai_fails_then_ollama(service, monkeypatch):
         ["febre alta sintoma comum"],
     )
     assert isinstance(out, str)
+
+
+@pytest.mark.asyncio
+async def test_generate_response_openai_fallback_returns_non_grounded_when_not_strict(service, monkeypatch):
+    service.openai_client = MagicMock()
+    monkeypatch.setattr(service, "_generate_with_openai", MagicMock(side_effect=RuntimeError("x")))
+    monkeypatch.setattr(service, "_generate_with_ollama", lambda p: "resposta fallback sem overlap")
+    monkeypatch.setattr(service, "_is_response_grounded", lambda a, c: False)
+    out = await service.generate_response(
+        "febre alta",
+        ["febre alta sintoma comum"],
+        use_ollama=False,
+        strict_mode=False,
+    )
+    assert out == "resposta fallback sem overlap"
 
 
 @pytest.mark.asyncio

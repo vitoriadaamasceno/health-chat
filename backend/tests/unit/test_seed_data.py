@@ -1,10 +1,9 @@
 """Cobertura de app.seed_data."""
 from unittest.mock import MagicMock
 
-from app import seed_data
-
-
 def test_seed_creates_users(monkeypatch):
+    from app import seed_data
+
     fake_session = MagicMock()
     # First two queries: admin_user None, demo_user None
     fake_session.query.return_value.filter.return_value.first.side_effect = [
@@ -29,6 +28,8 @@ def test_seed_creates_users(monkeypatch):
 
 
 def test_seed_skips_existing(monkeypatch):
+    from app import seed_data
+
     existing = MagicMock()
     fake_session = MagicMock()
     fake_session.query.return_value.filter.return_value.first.side_effect = [
@@ -43,6 +44,8 @@ def test_seed_skips_existing(monkeypatch):
 
 
 def test_seed_failure(monkeypatch):
+    from app import seed_data
+
     fake_session = MagicMock()
     fake_session.query.side_effect = RuntimeError("boom")
     monkeypatch.setattr(seed_data, "SessionLocal", lambda: fake_session)
@@ -56,7 +59,9 @@ def test_seed_failure(monkeypatch):
 
 
 def test_seed_main_block(monkeypatch):
-    monkeypatch.setattr(seed_data, "seed_database", lambda: None)
+    import sys
+
+    sys.modules.pop("app.seed_data", None)
     import runpy
 
     runpy.run_module("app.seed_data", run_name="__main__")

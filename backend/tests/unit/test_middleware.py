@@ -36,7 +36,11 @@ def test_chatbot_exception_handler(app):
 
 def test_validation_handler(app):
     client = TestClient(app, raise_server_exceptions=False)
-    resp = client.post("/v", data="not-json")
+    resp = client.post(
+        "/v",
+        content="not-json",
+        headers={"content-type": "application/json"},
+    )
     assert resp.status_code == 422
 
 

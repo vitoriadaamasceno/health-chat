@@ -192,7 +192,7 @@ streamlit run streamlit_app.py
 
   O teste sobe o PDF (se ainda não estiver indexado), pergunta o CID-10 da sífilis congênita e valida que a resposta contém `A50` com fontes citadas.
 
-- **CI**: pipeline GitHub Actions em [.github/workflows/backend-ci.yml](.github/workflows/backend-ci.yml) executa `pytest` + avaliação a cada push/PR. O E2E é opt-in e não roda no CI por padrão.
+- **CI**: pipeline GitHub Actions em [.github/workflows/backend-ci-full.yml](.github/workflows/backend-ci-full.yml) executa `pytest` + avaliação a cada push/PR. O E2E é opt-in e não roda no CI por padrão.
 
 ---
 

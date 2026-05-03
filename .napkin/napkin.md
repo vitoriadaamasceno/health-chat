@@ -9,8 +9,8 @@
 ## Execution & Validation (Highest Priority)
 1. **[2026-04-25] Cobertura mínima 90% — gate centralizado em `backend/.coveragerc`**
    Do instead: rodar com `--cov=app` (qualquer invocação herda `fail_under = 90` do `.coveragerc`). Para subir o piso, editar **somente** `backend/.coveragerc` (CI e local lêem o mesmo arquivo). Não duplicar `--cov-fail-under` em workflow.
-2. **[2026-04-25] Workflow autoritativo de testes é `backend-ci.yml`; `ci.yml` é só smoke do compose**
-   Do instead: lint + pytest + cov (≥90) + eval ⇒ `backend-ci.yml` (`test-and-eval`). `ci.yml` (`compose-smoke`) só sobe o stack e checa `/api/health`. Não reintroduzir testes em `ci.yml`.
+2. **[2026-04-25] Workflow autoritativo de testes é `backend-ci-full.yml`; `compose-smoke.yml` é só smoke do compose**
+   Do instead: lint + pytest + cov (≥90) + eval ⇒ `backend-ci-full.yml` (`full-test-and-eval`). `compose-smoke.yml` (`compose-smoke`) só sobe o stack e checa `/api/health`. Não reintroduzir testes em `compose-smoke.yml`.
 3. **[2026-04-25] Não redefinir fixture `event_loop` em `tests/conftest.py`**
    Do instead: deixar a fixture default do pytest-asyncio (function-scoped). Uma `event_loop` session-scoped fecha o loop após o 1º arquivo e dispara cascata `RuntimeError: Event loop is closed` (49 falhas falsas).
 4. **[2026-04-25] Sempre rodar testes/lint via Docker compose, não venv local**

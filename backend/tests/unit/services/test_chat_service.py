@@ -149,6 +149,36 @@ def test_retrieve_from_db_fallback_no_overlap(chat_service, db_session, doc_with
     assert out == []
 
 
+def test_retrieve_from_db_returns_fts_when_available(chat_service, db_session, monkeypatch):
+    fts_source = SourceReference(
+        document_name="fts.pdf",
+        page=1,
+        text_snippet="resultado fts",
+        similarity_score=0.7,
+        document_id="doc-fts",
+        chunk_index=0,
+    )
+    monkeypatch.setattr(chat_service, "_retrieve_from_db_fts", lambda *args, **kwargs: [fts_source])
+    monkeypatch.setattr(chat_service, "_retrieve_from_db_fallback", lambda *args, **kwargs: [])
+    out = chat_service._retrieve_from_db(db_session, "febre", 5)
+    assert out == [fts_source]
+
+
+def test_retrieve_from_db_fts_empty_uses_fallback(chat_service, db_session, monkeypatch):
+    fallback_source = SourceReference(
+        document_name="fallback.pdf",
+        page=1,
+        text_snippet="resultado fallback",
+        similarity_score=0.5,
+        document_id="doc-fallback",
+        chunk_index=1,
+    )
+    monkeypatch.setattr(chat_service, "_retrieve_from_db_fts", lambda *args, **kwargs: [])
+    monkeypatch.setattr(chat_service, "_retrieve_from_db_fallback", lambda *args, **kwargs: [fallback_source])
+    out = chat_service._retrieve_from_db(db_session, "febre", 5)
+    assert out == [fallback_source]
+
+
 def test_rrf_merge(chat_service):
     a = SourceReference(
         document_name="a",

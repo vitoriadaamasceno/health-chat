@@ -29,8 +29,8 @@ precisa em segundos.
 ├── skills/                         ← skills empacotadas (não editar)
 │   ├── napkin/
 └── workflows/                      ← GitHub Actions (CI/CD real)
-    ├── backend-ci.yml
-    └── ci.yml
+  ├── backend-ci-full.yml
+  └── compose-smoke.yml
 ```
 
 E, fora de `.github/`, complementam o sistema:
@@ -126,9 +126,9 @@ Limites duros:
 
 `workflows/` contém **CI real** (não é IA). Não mexer sem ler:
 
-- [`workflows/backend-ci.yml`](workflows/backend-ci.yml) — autoritativo
+- [`workflows/backend-ci-full.yml`](workflows/backend-ci-full.yml) — autoritativo
   para qualidade do backend (lint + pytest + cov ≥ 90% + eval, e job
   `e2e` gateado por label `run-e2e`).
-- [`workflows/ci.yml`](workflows/ci.yml) — smoke do `docker compose up`.
+- [`workflows/compose-smoke.yml`](workflows/compose-smoke.yml) — smoke do `docker compose up`.
 
 Detalhes em [`copilot-instructions.md`](copilot-instructions.md) §2.4.

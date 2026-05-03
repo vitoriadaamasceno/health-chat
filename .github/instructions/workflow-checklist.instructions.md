@@ -9,8 +9,8 @@ Aplicar **antes de declarar a tarefa concluída**, na ordem abaixo.
 Pular um passo só com justificativa explícita ao usuário.
 
 ## 1. Rodar a pipeline de CI/CD localmente (paridade com GitHub Actions)
-Replica o workflow [`.github/workflows/backend-ci.yml`](../workflows/backend-ci.yml)
-job `test-and-eval`:
+Replica o workflow [`.github/workflows/backend-ci-full.yml`](../workflows/backend-ci-full.yml)
+job `full-test-and-eval`:
 
 ```bash
 # Lint bloqueante
@@ -57,7 +57,7 @@ docker compose run --rm --entrypoint "" \
 ```
 
 Em PR: adicionar a label **`run-e2e`** para acionar o job `e2e` do CI
-(gateado por `if:` em `backend-ci.yml`).
+(gateado por `if:` em `backend-ci-full.yml`).
 
 ## 3. Atualizar documentação em `/docs`
 Decisões arquiteturais, mudança de retrieval, prompts, modelos ou versões
@@ -77,9 +77,9 @@ importância e respeitar limite de 10 itens por categoria. Detalhes em
 ## 5. Confirmar workflows verdes
 Ao abrir/atualizar PR, conferir que **ambos** workflows passam:
 
-- [`backend-ci.yml`](../workflows/backend-ci.yml) — `test-and-eval` sempre,
+- [`backend-ci-full.yml`](../workflows/backend-ci-full.yml) — `full-test-and-eval` sempre,
   `e2e` quando aplicável (label `run-e2e`).
-- [`ci.yml`](../workflows/ci.yml) — flake8 + black + mypy + coverage +
+- [`compose-smoke.yml`](../workflows/compose-smoke.yml) — flake8 + black + mypy + coverage +
   compose smoke.
 
 Falhou no CI mas passou local ⇒ baixar o artifact `e2e-logs-<run_id>`

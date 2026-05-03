@@ -50,4 +50,4 @@ e [docs/adr/0003-extracted-collaborators-srp.md](../../docs/adr/0003-extracted-c
 1. `pytest -q -m "not e2e"` (unit + integração).
 2. `python -m evaluation.run_local_eval` (golden set smoke).
 3. **E2E**: rode localmente OU adicione a label `run-e2e` no PR para
-   acionar o job `e2e` no CI (ver `.github/workflows/backend-ci.yml`).
+   acionar o job `e2e` no CI (ver `.github/workflows/backend-ci-full.yml`).

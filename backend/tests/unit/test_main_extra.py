@@ -26,6 +26,8 @@ def test_main_run_block(monkeypatch):
     fake_uv = types.ModuleType("uvicorn")
     fake_uv.run = MagicMock()
     monkeypatch.setitem(sys.modules, "uvicorn", fake_uv)
+    # Avoid runpy RuntimeWarning when module was imported earlier in this session.
+    sys.modules.pop("app.main", None)
 
     import runpy
 

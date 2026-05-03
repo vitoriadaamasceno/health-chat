@@ -95,7 +95,7 @@ on a PR, add the label `run-e2e`.
 
 `backend/requirements.txt` ships `black 23.12.1`, `flake8 6.1.0`, `isort 5.13.2`,
 `mypy 1.7.1`. There is no pre-configured project file (no `pyproject.toml`, no
-`.flake8`). The CI workflow [`.github/workflows/ci.yml`](workflows/ci.yml) runs:
+`.flake8`). The CI workflow [`.github/workflows/compose-smoke.yml`](workflows/compose-smoke.yml) runs:
 
 ```bash
 flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics  # blocking
@@ -114,10 +114,10 @@ docker compose run --rm --entrypoint "" backend sh -c \
 
 Dois workflows complementares (sem duplicação de testes desde 2026-04-25):
 
-1. [`.github/workflows/backend-ci.yml`](workflows/backend-ci.yml) —
+1. [`.github/workflows/backend-ci-full.yml`](workflows/backend-ci-full.yml) —
    **autoritativo** para qualidade do backend. `concurrency` group cancela runs
    obsoletos. Dois jobs:
-   - **`test-and-eval`** (sempre): sobe Postgres em `localhost:5432`, instala
+   - **`full-test-and-eval`** (sempre): sobe Postgres em `localhost:5432`, instala
      `backend/requirements.txt`, roda **flake8 (bloqueante) + black --check +
      mypy (advisory) + pytest com `--cov=app` + Codecov upload + eval smoke**.
      Env: `EMBEDDING_PROVIDER=hash`, `AUTH_ENABLED=false`,
@@ -132,7 +132,7 @@ Dois workflows complementares (sem duplicação de testes desde 2026-04-25):
      `run-e2e`. Sobe stack completo, faz pull do `llama3.2:1b`, roda
      `pytest tests/e2e -m e2e`. Em failure, dump de logs como artifact
      `e2e-logs-<run_id>` (7 dias). Sempre tear down com `docker compose down -v`.
-2. [`.github/workflows/ci.yml`](workflows/ci.yml) — **somente** smoke
+2. [`.github/workflows/compose-smoke.yml`](workflows/compose-smoke.yml) — **somente** smoke
    do `docker compose up` + healthcheck do backend. Não duplica testes nem
    lint. Existe para detectar regressões de Dockerfile/compose.
 
@@ -198,7 +198,7 @@ docs/
   adr/0001..0003   # READ before changing retrieval strategy, Streamlit version, or
                    # service-collaborator structure
 .github/
-  workflows/backend-ci.yml, workflows/ci.yml
+  workflows/backend-ci-full.yml, workflows/compose-smoke.yml
   copilot-instructions.md (this file)
 ```
 

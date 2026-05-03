@@ -2,7 +2,7 @@ name: Docker Compose smoke
 
 # Verifica apenas que o stack completo sobe e o backend responde no /health.
 # Lint, testes unitários, cobertura (fail-under=90) e eval do RAG são executados
-# pelo workflow autoritativo `backend-ci.yml` (job `test-and-eval`).
+# pelo workflow autoritativo `backend-ci-full.yml` (job `full-test-and-eval`).
 # Mantemos isto separado para detectar regressões de Dockerfile/compose sem
 # duplicar a suíte de testes.
 
