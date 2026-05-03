@@ -41,8 +41,11 @@ jobs:
       - name: Build images
         run: docker compose build
 
-      - name: Start stack
+      - name: Start stack (Ollama excluded via profile filtering for CI cost optimization)
         run: docker compose up -d
+        env:
+          # Use empty profile list to exclude dev-only services (ollama)
+          COMPOSE_PROFILES: ""
 
       - name: Wait for backend health
         run: |

@@ -47,9 +47,14 @@ services:
         max-file: "3"
 
   # Ollama (Local LLM - Optional)
+  # PRODUCTION NOTE: Remove this service in CI via `--profile=dev` flag.
+  # CI runs with: `docker compose --profile=dev up` (Ollama excluded)
+  # Dev runs with: `docker compose up` or `docker compose --profile=dev up` (Ollama included)
   ollama:
     image: ollama/ollama:latest
     container_name: chatbot-ollama
+    profiles:
+      - dev
     ports:
       - "11434:11434"
     volumes:
