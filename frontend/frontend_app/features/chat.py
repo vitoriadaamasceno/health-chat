@@ -40,16 +40,19 @@ def render_chat_interface(api_client: ApiClient) -> None:
                 st.write(message["content"])
 
     is_submitting = bool(st.session_state.get("chat_submitting", False))
-    composer_col_input, composer_col_button = st.columns([0.84, 0.16])
-    with composer_col_input:
-        user_input = st.text_input(
-            "Digite sua pergunta sobre saúde...",
-            key="chat_draft_message",
-            label_visibility="collapsed",
-            placeholder="Digite sua pergunta sobre saúde...",
-        )
-    with composer_col_button:
-        send_clicked = st.button("Enviar", use_container_width=True, disabled=is_submitting)
+    with st.form("chat_composer_form", clear_on_submit=True):
+        composer_col_input, composer_col_button = st.columns([0.84, 0.16])
+        with composer_col_input:
+            user_input = st.text_input(
+                "Digite sua pergunta sobre saúde...",
+                key="chat_draft_message",
+                label_visibility="collapsed",
+                placeholder="Digite sua pergunta sobre saúde...",
+            )
+        with composer_col_button:
+            send_clicked = st.form_submit_button(
+                "Enviar", use_container_width=True, disabled=is_submitting
+            )
 
     if not send_clicked:
         return
@@ -61,7 +64,6 @@ def render_chat_interface(api_client: ApiClient) -> None:
 
     st.session_state.chat_submitting = True
     st.session_state.messages.append({"role": "user", "content": user_input})
-    st.session_state.chat_draft_message = ""
     show_toast("Mensagem enviada. Processando resposta...", "info")
 
     with st.chat_message("user"):

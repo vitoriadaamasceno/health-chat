@@ -103,6 +103,8 @@ def _make_streamlit_stub():
     mod.empty = lambda: _DeltaGen()
     mod.columns = lambda spec: tuple(_Container() for _ in (spec if isinstance(spec, (list, tuple)) else range(spec)))
     mod.tabs = lambda labels: tuple(_Container() for _ in labels)
+    mod.form = lambda *a, **k: _Container()
+    mod.form_submit_button = lambda *a, **k: bool(mod.button(*a, **k))
     mod.radio = lambda *a, **k: a[1][0] if len(a) > 1 and a[1] else None
     mod.toggle = lambda *a, **k: k.get("value", True)
     mod.slider = lambda *a, **k: a[1] if len(a) > 1 else 0
