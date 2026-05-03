@@ -12,8 +12,9 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models.database import Conversation, Document, DocumentChunk, Message, MessageSource
 from app.models.schemas import ChatRequest, ChatResponse, SourceReference
-from app.services.rag_service import RAGService
+from app.services.rag.rag_service import RAGService
 from app.services.services_of_chat.guardrails import Guardrails
+from app.services.services_of_chat.langgraph_flow import LangGraphFlow
 from app.services.services_of_chat.observability import trace_step
 from app.services.services_of_chat.reranker import build_reranker
 from app.services.services_of_chat.source_filter import SourceFilter
@@ -47,19 +48,7 @@ class ChatService:
 
         query = self._apply_guardrails(request.message)
         history = self._history_as_turns(db, conversation_id) if conversation else []
-        with trace_step("rewrite_query", query=query, history_size=len(history)) as span:
-            standalone_query = self.rag_service.rewrite_query(query, history=history)
-            span.set_output(standalone_query=standalone_query)
 
-        with trace_step(
-            "retrieve_hybrid",
-            query=standalone_query,
-            document_id=request.document_id,
-            user_scoped=user_id is not None,
-        ) as span:
-            sources = await self._retrieve_sources(db, standalone_query, request.document_id, user_id=user_id)
-            span.set_output(sources_found=len(sources))
-        context = [source.text_snippet for source in sources]
         requested_openai = not bool(request.use_ollama)
         openai_unavailable = self.rag_service.openai_client is None
         llm_fallback_reason: str | None = None
@@ -68,19 +57,42 @@ class ChatService:
             llm_fallback_reason = "OpenAI não configurado; resposta gerada via Ollama"
             llm_provider = "ollama"
 
-        with trace_step(
-            "generate_response",
-            provider=llm_provider,
-            strict_mode=request.strict_mode,
-            context_chunks=len(context),
-        ) as span:
-            answer = await self.rag_service.generate_response(
-                query=standalone_query,
-                context=context,
+        # Captura das fontes retornadas pelo retrieve_fn para uso pós-grafo
+        # (citações inline, confidence, persistência).
+        _sources_ref: list[SourceReference] = []
+
+        async def _retrieve_fn(q: str) -> list[str]:
+            srcs = await self._retrieve_sources(db, q, request.document_id, user_id=user_id)
+            _sources_ref.clear()
+            _sources_ref.extend(srcs)
+            return [s.text_snippet for s in srcs]
+
+        flow = LangGraphFlow(
+            rewrite_fn=lambda q, h: self.rag_service.rewrite_query(q, history=h),
+            retrieve_fn=_retrieve_fn,
+            generate_fn=lambda q, ctx: self.rag_service.generate_response(
+                query=q,
+                context=ctx,
                 use_ollama=bool(request.use_ollama),
                 strict_mode=request.strict_mode,
+            ),
+        )
+
+        with trace_step(
+            "langgraph_pipeline",
+            query=query,
+            history_size=len(history),
+            provider=llm_provider,
+        ) as span:
+            result = await flow.run_async(query, history)
+            standalone_query = result["query"]
+            sources = list(_sources_ref)
+            answer = result["answer"]
+            span.set_output(
+                standalone_query=standalone_query,
+                sources_found=len(sources),
+                answer_length=len(answer or ""),
             )
-            span.set_output(answer_length=len(answer or ""))
         answer = self._inject_inline_citations(answer, sources)
 
         if self._is_insufficient_evidence(answer):

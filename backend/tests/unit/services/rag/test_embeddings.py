@@ -3,8 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.services import embeddings as emb_module
-from app.services.embeddings import (
+from app.services.rag import embeddings as emb_module
+from app.services.rag.embeddings import (
     HashEmbeddingProvider,
     OllamaEmbeddingProvider,
     OpenAIEmbeddingProvider,
@@ -32,7 +32,7 @@ class TestHash:
 # --- OpenAI provider ---
 class TestOpenAI:
     def _provider(self):
-        with patch("app.services.embeddings.OpenAI") as fake:
+        with patch("app.services.rag.embeddings.OpenAI") as fake:
             client = MagicMock()
             fake.return_value = client
             p = OpenAIEmbeddingProvider(api_key="sk", model="text-embedding-3-small")

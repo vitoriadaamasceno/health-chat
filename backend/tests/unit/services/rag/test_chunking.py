@@ -1,7 +1,7 @@
 """Cobertura de app.services.chunking."""
 import io
 
-from app.services import chunking
+from app.services.rag import chunking
 
 
 def _make_pdf_bytes(text: str) -> bytes:

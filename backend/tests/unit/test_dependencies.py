@@ -117,11 +117,11 @@ def test_get_rag_service_caches(monkeypatch):
     deps._build_rag_service.cache_clear()
     fake = MagicMock()
     monkeypatch.setattr(
-        "app.services.rag_service.RAGService",
+        "app.services.rag.rag_service.RAGService",
         MagicMock(return_value=fake),
     )
     monkeypatch.setattr(
-        "app.services.embeddings.build_embedding_provider",
+        "app.services.rag.embeddings.build_embedding_provider",
         MagicMock(return_value=MagicMock()),
     )
     out1 = deps.get_rag_service()

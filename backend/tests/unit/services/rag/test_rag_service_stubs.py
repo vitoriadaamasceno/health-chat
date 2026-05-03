@@ -1,7 +1,7 @@
 """Cobertura dos stubs DocumentService e ConversationService."""
 import pytest
 
-from app.services.rag_service import ConversationService, DocumentService
+from app.services.rag.rag_service import ConversationService, DocumentService
 
 
 @pytest.mark.asyncio

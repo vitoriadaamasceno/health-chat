@@ -11,7 +11,7 @@ from app.models.database import Conversation, Message
 from app.models.schemas import ChatRequest, ChatResponse
 from app.rate_limit import limiter
 from app.services.chat_service import ChatService
-from app.services.rag_service import RAGService
+from app.services.rag.rag_service import RAGService
 
 router = APIRouter()
 

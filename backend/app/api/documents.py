@@ -15,8 +15,8 @@ from app.models.database import Document, DocumentChunk, User
 from app.models.schemas import DocumentResponse, DocumentUploadResponse, DocumentUploadStage
 from app.rate_limit import limiter
 from app.repositories import UserRepository
-from app.services.chunking import process_pdf_bytes
-from app.services.rag_service import RAGService
+from app.services.rag.chunking import process_pdf_bytes
+from app.services.rag.rag_service import RAGService
 from app.utils.exceptions import DocumentProcessingError, FileSizeExceededError, InvalidFileTypeError
 from app.utils.validators import FileValidation, validate_pdf_filename
 

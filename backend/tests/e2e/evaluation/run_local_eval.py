@@ -12,9 +12,9 @@ import asyncio
 import json
 from pathlib import Path
 
-from app.services.chunking import process_pdf_bytes
-from app.services.embeddings import build_embedding_provider
-from app.services.rag_service import RAGService
+from app.services.rag.chunking import process_pdf_bytes
+from app.services.rag.embeddings import build_embedding_provider
+from app.services.rag.rag_service import RAGService
 
 
 def _resolve_fixture_path() -> Path:

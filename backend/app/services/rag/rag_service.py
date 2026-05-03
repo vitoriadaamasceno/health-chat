@@ -12,7 +12,7 @@ from openai import OpenAI
 
 from app.config import settings
 from app.models.schemas import SourceReference
-from app.services.embeddings import EmbeddingProvider, HashEmbeddingProvider
+from app.services.rag.embeddings import EmbeddingProvider, HashEmbeddingProvider
 
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 

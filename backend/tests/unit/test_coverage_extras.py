@@ -5,9 +5,9 @@ import pytest
 
 from app.models.database import Document, DocumentChunk, User
 from app.models.schemas import SourceReference
-from app.services import rag_service as rs_module
+from app.services.rag import rag_service as rs_module
 from app.services.chat_service import ChatService
-from app.services.embeddings import HashEmbeddingProvider
+from app.services.rag.embeddings import HashEmbeddingProvider
 
 
 @pytest.fixture
@@ -196,7 +196,7 @@ def test_retrieve_from_db_fts_branch_doc_filter(chat_service, db_session):
 
 def test_chunking_split_pages_skips_empty_after_strip(monkeypatch):
     """Cobre o `continue` quando piece vira vazio após strip."""
-    from app.services import chunking
+    from app.services.rag import chunking
 
     class FakeSplitter:
         def __init__(self, *a, **k):

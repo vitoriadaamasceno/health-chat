@@ -6,8 +6,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.services import rag_service as rs_module
-from app.services.embeddings import HashEmbeddingProvider
+from app.services.rag import rag_service as rs_module
+from app.services.rag.embeddings import HashEmbeddingProvider
 
 
 @pytest.fixture
