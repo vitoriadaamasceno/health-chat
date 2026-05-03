@@ -153,6 +153,30 @@ def test_check_llm_no_external_no_use_ollama(monkeypatch):
     assert status == "connected"
 
 
+def test_check_llm_openai_invalid_falls_back_to_ollama(monkeypatch):
+    """Com chave inválida da OpenAI, healthcheck deve cair para Ollama."""
+    from app.api import health as health_api
+
+    monkeypatch.setattr(health_api.settings, "openai_api_key", "sk-invalid")
+
+    openai_resp = MagicMock(status_code=401)
+    ollama_resp = MagicMock(status_code=200)
+    ollama_resp.json.return_value = {"models": [{"name": "llama3.2:1b"}]}
+
+    monkeypatch.setattr(
+        health_api.requests,
+        "get",
+        MagicMock(side_effect=[openai_resp, ollama_resp]),
+    )
+
+    import asyncio
+
+    status, info = asyncio.run(health_api.check_llm())
+    assert status == "connected"
+    assert info.get("type") == "Ollama"
+    assert info.get("fallback_from") == "OpenAI"
+
+
 def test_upload_invalid_extension_then_validation(client):
     """Cobre branch validate_extension False após validate_pdf_filename passar (linha 77)."""
     c, sess, _ = client

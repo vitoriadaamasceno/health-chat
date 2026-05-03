@@ -51,13 +51,15 @@
    Do instead: use `sample_chunks`, `sample_query`, `sample_document_metadata` em vez de redefinir.
 
 ## Shell & Command Reliability
-1. **[2026-04-25] Postgres compose expõe 5433 no host, 5432 dentro da rede**
+1. **[2026-05-03] Healthcheck não pode depender de validação externa lenta (OpenAI) a cada chamada**
+   Do instead: usar timeout curto + cache (TTL) na validação do provider externo dentro de `/api/health`; sem isso o `curl` do compose estoura timeout e marca backend como `unhealthy` mesmo com app funcional.
+2. **[2026-04-25] Postgres compose expõe 5433 no host, 5432 dentro da rede**
    Do instead: do host use `localhost:5433`; do container backend use `postgres:5432`.
-2. **[2026-04-25] Imagem `ollama/ollama` não tem `curl` — healthcheck via `ollama list`**
+3. **[2026-04-25] Imagem `ollama/ollama` não tem `curl` — healthcheck via `ollama list`**
    Do instead: para verificar liveness use `docker exec chatbot-ollama ollama list`.
-3. **[2026-04-25] Modelo Ollama precisa pull explícito na primeira execução**
+4. **[2026-04-25] Modelo Ollama precisa pull explícito na primeira execução**
    Do instead: `docker exec -it chatbot-ollama ollama pull llama3.2:1b` (modelo leve para dev).
-4. **[2026-04-25] Backend em restart loop ⇒ quase sempre é syntax error em `app/config.py`**
+5. **[2026-04-25] Backend em restart loop ⇒ quase sempre é syntax error em `app/config.py`**
    Do instead: `docker logs chatbot-backend --tail 200` e inspecionar traceback.
 
 ## User Directives

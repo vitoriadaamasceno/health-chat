@@ -18,6 +18,7 @@ def main() -> None:
     inject_app_theme()
 
     api_client = ApiClient()
+    st.session_state.llm_runtime_status = api_client.get_runtime_llm_status()
     _render_sidebar(api_client)
     display_disclaimer()
     render_chat_interface(api_client)
@@ -42,27 +43,34 @@ def _render_sidebar(api_client: ApiClient) -> None:
             render_document_list(api_client)
 
         with tabs[1]:
-            _render_settings_tab()
+            _render_settings_tab(api_client)
 
 
-def _render_settings_tab() -> None:
+def _render_settings_tab(api_client: ApiClient) -> None:
     st.subheader("Configurações")
     available_llm_options = detect_available_llm_options()
-    provider_values = {value for _, value in available_llm_options}
-    openai_configured = "openai" in provider_values
     provider_labels = [label for label, _ in available_llm_options]
+    runtime_status = st.session_state.get("llm_runtime_status")
+    if not isinstance(runtime_status, dict):
+        runtime_status = api_client.get_runtime_llm_status()
+        st.session_state.llm_runtime_status = runtime_status
 
-    if openai_configured:
-        st.success("OpenAI configurada: provider primario para geracao de respostas.")
+    openai_valid = bool(runtime_status.get("openai_valid"))
+    health_unavailable = bool(runtime_status.get("health_unavailable"))
+
+    if health_unavailable:
+        st.warning("Nao foi possivel validar a OpenAI no backend. Ollama sera usado automaticamente.")
+    elif openai_valid:
+        st.success("OpenAI validada no healthcheck: provider primario para geracao de respostas.")
         st.caption("Fallback automatico ativo: em caso de erro na OpenAI, a aplicacao usa Ollama.")
     else:
-        st.info("OpenAI nao configurada. Ollama esta sendo usado automaticamente.")
+        st.info("OpenAI indisponivel ou invalida no healthcheck. Ollama esta sendo usado automaticamente.")
 
     st.markdown("### Diagnostico LLM")
     st.markdown(
         "\n".join(
             [
-                f"- **Provider primario:** {'OpenAI' if openai_configured else 'Ollama'}",
+                f"- **Provider primario:** {'OpenAI' if openai_valid else 'Ollama'}",
                 "- **Fallback automatico:** Ollama",
                 f"- **Providers detectados no ambiente:** {', '.join(provider_labels)}",
             ]

@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8000/api/health | grep -q '"healthy"'; then
+            if curl -fsS http://localhost:8002/api/health | grep -q '"healthy"'; then
               echo "Backend healthy after ${i} attempts"
               exit 0
             fi

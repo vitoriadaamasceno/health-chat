@@ -21,7 +21,7 @@ from frontend_app.ui.theme import show_toast
 def render_chat_interface(api_client: ApiClient) -> None:
     """Render the complete chat interaction flow."""
     st.subheader("💬 Chat com Assistente de Saúde")
-    _render_llm_diagnostic_banner()
+    _render_llm_diagnostic_banner(api_client)
 
     st.session_state.messages = sanitize_message_history(st.session_state.messages)
 
@@ -75,22 +75,35 @@ def render_chat_interface(api_client: ApiClient) -> None:
         st.session_state.chat_submitting = False
 
 
-def _render_llm_diagnostic_banner() -> None:
-    options = detect_available_llm_options()
-    provider_values = {value for _, value in options}
-    openai_configured = "openai" in provider_values
-    provider_labels = [label for label, _ in options]
+def _resolve_runtime_llm_status(api_client: ApiClient) -> dict[str, Any]:
+    cached = st.session_state.get("llm_runtime_status")
+    if isinstance(cached, dict):
+        return cached
 
-    if openai_configured:
-        st.success("OpenAI configurada: provider primario para as respostas desta tela.")
+    status = api_client.get_runtime_llm_status()
+    st.session_state.llm_runtime_status = status
+    return status
+
+
+def _render_llm_diagnostic_banner(api_client: ApiClient) -> None:
+    options = detect_available_llm_options()
+    provider_labels = [label for label, _ in options]
+    runtime_status = _resolve_runtime_llm_status(api_client)
+    openai_valid = bool(runtime_status.get("openai_valid"))
+    health_unavailable = bool(runtime_status.get("health_unavailable"))
+
+    if health_unavailable:
+        st.warning("Nao foi possivel validar a OpenAI no backend. Ollama sera usado automaticamente.")
+    elif openai_valid:
+        st.success("OpenAI validada no healthcheck: provider primario para as respostas desta tela.")
         st.caption("Fallback automatico ativo: em caso de erro na OpenAI, a aplicacao usa Ollama.")
     else:
-        st.info("OpenAI nao configurada. Ollama esta ativo como provider principal.")
+        st.info("OpenAI indisponivel ou invalida no healthcheck. Ollama esta ativo como provider principal.")
 
     st.caption(
         " | ".join(
             [
-                f"Provider primario: {'OpenAI' if openai_configured else 'Ollama'}",
+                f"Provider primario: {'OpenAI' if openai_valid else 'Ollama'}",
                 "Fallback: Ollama",
                 f"Detectados: {', '.join(provider_labels)}",
             ]

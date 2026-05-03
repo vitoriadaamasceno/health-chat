@@ -203,6 +203,49 @@ class TestApiClient:
         with pytest.raises(api_client.FrontendApiError):
             list(gen)
 
+    def test_get_runtime_llm_status_openai(self, monkeypatch, reset_modules):
+        from frontend_app.services import api_client
+
+        fake_resp = MagicMock(ok=True)
+        fake_resp.json.return_value = {"llm": "configured"}
+        monkeypatch.setattr(
+            api_client.requests,
+            "request",
+            MagicMock(return_value=fake_resp),
+        )
+
+        out = api_client.ApiClient().get_runtime_llm_status()
+        assert out["primary_provider"] == "openai"
+        assert out["openai_valid"] is True
+
+    def test_get_runtime_llm_status_ollama(self, monkeypatch, reset_modules):
+        from frontend_app.services import api_client
+
+        fake_resp = MagicMock(ok=True)
+        fake_resp.json.return_value = {"llm": "connected"}
+        monkeypatch.setattr(
+            api_client.requests,
+            "request",
+            MagicMock(return_value=fake_resp),
+        )
+
+        out = api_client.ApiClient().get_runtime_llm_status()
+        assert out["primary_provider"] == "ollama"
+        assert out["openai_valid"] is False
+
+    def test_get_runtime_llm_status_health_unavailable(self, monkeypatch, reset_modules):
+        from frontend_app.services import api_client
+        import requests as rq
+
+        monkeypatch.setattr(
+            api_client.requests,
+            "request",
+            MagicMock(side_effect=rq.RequestException("down")),
+        )
+
+        out = api_client.ApiClient().get_runtime_llm_status()
+        assert out["health_unavailable"] is True
+
 
 # === ui/stream_renderer.py ===
 class TestStreamRenderer:
@@ -612,7 +655,14 @@ class TestChatFeature:
         from frontend_app.features import chat as feat
 
         monkeypatch.setattr(feat, "detect_available_llm_options", lambda: [("Ollama Local", "ollama")])
-        feat._render_llm_diagnostic_banner()
+        api = MagicMock()
+        api.get_runtime_llm_status.return_value = {
+            "primary_provider": "ollama",
+            "openai_valid": False,
+            "health_unavailable": False,
+            "detected_llm": "connected",
+        }
+        feat._render_llm_diagnostic_banner(api)
 
     def test_render_llm_banner_with_openai(self, monkeypatch, reset_modules):
         from frontend_app.features import chat as feat
@@ -622,7 +672,27 @@ class TestChatFeature:
             "detect_available_llm_options",
             lambda: [("OpenAI GPT-4o", "openai"), ("Ollama Local", "ollama")],
         )
-        feat._render_llm_diagnostic_banner()
+        api = MagicMock()
+        api.get_runtime_llm_status.return_value = {
+            "primary_provider": "openai",
+            "openai_valid": True,
+            "health_unavailable": False,
+            "detected_llm": "configured",
+        }
+        feat._render_llm_diagnostic_banner(api)
+
+    def test_render_llm_banner_health_unavailable(self, monkeypatch, reset_modules):
+        from frontend_app.features import chat as feat
+
+        monkeypatch.setattr(feat, "detect_available_llm_options", lambda: [("Ollama Local", "ollama")])
+        api = MagicMock()
+        api.get_runtime_llm_status.return_value = {
+            "primary_provider": "ollama",
+            "openai_valid": False,
+            "health_unavailable": True,
+            "detected_llm": None,
+        }
+        feat._render_llm_diagnostic_banner(api)
 
     def test_render_llm_status_variants(self, reset_modules):
         from frontend_app.features import chat as feat
@@ -653,11 +723,39 @@ class TestApp:
         from frontend_app import app as appmod
 
         monkeypatch.setenv("OPENAI_API_KEY", "x")
-        appmod._render_settings_tab()
+        api = MagicMock()
+        api.get_runtime_llm_status.return_value = {
+            "primary_provider": "openai",
+            "openai_valid": True,
+            "health_unavailable": False,
+            "detected_llm": "configured",
+        }
+        appmod._render_settings_tab(api)
 
     def test_render_settings_without_external(self, monkeypatch, streamlit_stub, reset_modules):
         from frontend_app import app as appmod
 
         for k in ["OPENAI_API_KEY", "AZURE_OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY"]:
             monkeypatch.delenv(k, raising=False)
-        appmod._render_settings_tab()
+        streamlit_stub.session_state.pop("llm_runtime_status", None)
+        api = MagicMock()
+        api.get_runtime_llm_status.return_value = {
+            "primary_provider": "ollama",
+            "openai_valid": False,
+            "health_unavailable": False,
+            "detected_llm": "connected",
+        }
+        appmod._render_settings_tab(api)
+
+    def test_render_settings_health_unavailable(self, streamlit_stub, reset_modules):
+        from frontend_app import app as appmod
+
+        streamlit_stub.session_state.pop("llm_runtime_status", None)
+        api = MagicMock()
+        api.get_runtime_llm_status.return_value = {
+            "primary_provider": "ollama",
+            "openai_valid": False,
+            "health_unavailable": True,
+            "detected_llm": None,
+        }
+        appmod._render_settings_tab(api)
