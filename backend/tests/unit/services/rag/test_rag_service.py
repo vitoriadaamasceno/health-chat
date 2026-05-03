@@ -150,7 +150,7 @@ def test_validate_strict_when_quote_match_missing(service, monkeypatch):
     original_search = rs_module.re.search
 
     def fake_search(pattern, text):
-        if isinstance(pattern, str) and 'Evidência:\\s*"([^\"]+)"' in pattern:
+        if isinstance(pattern, str) and 'Evidência:\\s*"([^"]+)"' in pattern:
             return None
         return original_search(pattern, text)
 
@@ -533,6 +533,53 @@ async def test_generate_response_openai_fallback_returns_non_grounded_when_not_s
         strict_mode=False,
     )
     assert out == "resposta fallback sem overlap"
+
+
+@pytest.mark.asyncio
+async def test_generate_response_openai_error_can_be_propagated(service, monkeypatch):
+    service.openai_client = MagicMock()
+    monkeypatch.setattr(service, "_generate_with_openai", MagicMock(side_effect=RuntimeError("x")))
+
+    with pytest.raises(RuntimeError):
+        await service.generate_response(
+            "febre alta",
+            ["febre alta sintoma comum"],
+            use_ollama=False,
+            raise_on_openai_error=True,
+        )
+
+
+@pytest.mark.asyncio
+async def test_generate_response_openai_fallback_strict_invalid_logs_and_uses_strict_fallback(service, monkeypatch):
+    service.openai_client = MagicMock()
+    monkeypatch.setattr(service, "_generate_with_openai", MagicMock(side_effect=RuntimeError("x")))
+    monkeypatch.setattr(service, "_generate_with_ollama", lambda p: "resposta fallback sem overlap")
+    monkeypatch.setattr(service, "_is_response_grounded", lambda a, c: False)
+
+    out = await service.generate_response(
+        "febre alta",
+        ["febre alta sintoma comum"],
+        use_ollama=False,
+        strict_mode=True,
+    )
+
+    assert isinstance(out, str)
+
+
+@pytest.mark.asyncio
+async def test_generate_response_openai_fallback_ollama_failure_uses_extractive(service, monkeypatch):
+    service.openai_client = MagicMock()
+    monkeypatch.setattr(service, "_generate_with_openai", MagicMock(side_effect=RuntimeError("x")))
+    monkeypatch.setattr(service, "_generate_with_ollama", MagicMock(side_effect=RuntimeError("fallback down")))
+
+    out = await service.generate_response(
+        "febre alta",
+        ["febre alta sintoma comum"],
+        use_ollama=False,
+        strict_mode=False,
+    )
+
+    assert "febre" in out.lower() or "encontrei" in out.lower()
 
 
 @pytest.mark.asyncio

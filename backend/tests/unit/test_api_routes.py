@@ -364,7 +364,7 @@ class TestHealth:
         fake = MagicMock(status_code=200)
         fake.json.return_value = {"models": [1, 2]}
         monkeypatch.setattr(health_api.requests, "get", MagicMock(return_value=fake))
-        monkeypatch.setattr(health_api.settings, "use_ollama", True)
+        monkeypatch.setattr(health_api.settings, "openai_api_key", None)
         import asyncio
 
         status, details = asyncio.run(health_api.check_llm())
@@ -376,7 +376,7 @@ class TestHealth:
 
         fake = MagicMock(status_code=503)
         monkeypatch.setattr(health_api.requests, "get", MagicMock(return_value=fake))
-        monkeypatch.setattr(health_api.settings, "use_ollama", True)
+        monkeypatch.setattr(health_api.settings, "openai_api_key", None)
         import asyncio
 
         status, _ = asyncio.run(health_api.check_llm())
@@ -385,24 +385,22 @@ class TestHealth:
     def test_check_llm_openai_configured(self, monkeypatch):
         from app.api import health as health_api
 
-        monkeypatch.setattr(health_api.settings, "use_ollama", False)
         monkeypatch.setattr(health_api.settings, "openai_api_key", "sk")
         import asyncio
 
-        status, _ = asyncio.run(health_api.check_llm())
+        status, details = asyncio.run(health_api.check_llm())
         assert status == "configured"
+        assert details["type"] == "OpenAI"
+        assert details["fallback"] == "Ollama"
 
     def test_check_llm_not_configured(self, monkeypatch):
         from app.api import health as health_api
 
-        monkeypatch.setattr(health_api.settings, "use_ollama", False)
         monkeypatch.setattr(health_api.settings, "openai_api_key", None)
         import asyncio
 
         status, _ = asyncio.run(health_api.check_llm())
-        # has_external_llm vai retornar False -> entra no Ollama
         assert status in (
-            "not_configured",
             "unreachable",
             "failed",
             "timeout",
@@ -414,7 +412,7 @@ class TestHealth:
 
         from app.api import health as health_api
 
-        monkeypatch.setattr(health_api.settings, "use_ollama", True)
+        monkeypatch.setattr(health_api.settings, "openai_api_key", None)
         monkeypatch.setattr(
             health_api.requests,
             "get",
@@ -428,7 +426,7 @@ class TestHealth:
     def test_check_llm_failure(self, monkeypatch):
         from app.api import health as health_api
 
-        monkeypatch.setattr(health_api.settings, "use_ollama", True)
+        monkeypatch.setattr(health_api.settings, "openai_api_key", None)
         monkeypatch.setattr(
             health_api.requests,
             "get",

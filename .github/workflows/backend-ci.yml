@@ -77,4 +77,4 @@ jobs:
           fail_ci_if_error: false
       - name: Run local evaluation smoke
         working-directory: backend
-        run: python -m evaluation.run_local_eval
+        run: PYTHONPATH=. python tests/e2e/evaluation/run_local_eval.py

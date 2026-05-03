@@ -1,4 +1,5 @@
 """Cobertura completa de app.services.chat_service."""
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -86,7 +87,7 @@ async def test_handle_chat_existing_conversation(chat_service, db_session, user)
 @pytest.mark.asyncio
 async def test_handle_chat_provider_fallback(chat_service, db_session, fake_rag):
     fake_rag.openai_client = None
-    req = ChatRequest(message="oi", use_ollama=False)
+    req = ChatRequest(message="oi")
     out = await chat_service.handle_chat(req, db_session)
     assert out.llm_provider == "ollama"
     assert out.llm_fallback_reason
@@ -162,6 +163,37 @@ def test_retrieve_from_db_returns_fts_when_available(chat_service, db_session, m
     monkeypatch.setattr(chat_service, "_retrieve_from_db_fallback", lambda *args, **kwargs: [])
     out = chat_service._retrieve_from_db(db_session, "febre", 5)
     assert out == [fts_source]
+
+
+def test_retrieve_from_db_fts_maps_rows_to_sources(chat_service):
+    chunk = SimpleNamespace(text="trecho relevante", page_number=3, chunk_index=7)
+    document = SimpleNamespace(filename="fts.pdf", id="doc-1")
+
+    class FakeQuery:
+        def join(self, *args, **kwargs):
+            return self
+
+        def filter(self, *args, **kwargs):
+            return self
+
+        def order_by(self, *args, **kwargs):
+            return self
+
+        def limit(self, *args, **kwargs):
+            return self
+
+        def all(self):
+            return [(chunk, document, 0.91)]
+
+    fake_db = MagicMock()
+    fake_db.query.return_value = FakeQuery()
+
+    out = chat_service._retrieve_from_db_fts(fake_db, "febre", 5)
+
+    assert len(out) == 1
+    assert out[0].document_name == "fts.pdf"
+    assert out[0].document_id == "doc-1"
+    assert out[0].chunk_index == 7
 
 
 def test_retrieve_from_db_fts_empty_uses_fallback(chat_service, db_session, monkeypatch):
@@ -297,12 +329,29 @@ async def test_handle_chat_flow_async_retrieve_propagates_sources(chat_service, 
 
 
 @pytest.mark.asyncio
-async def test_handle_chat_flow_with_ollama_flag(chat_service, db_session, fake_rag):
-    """use_ollama=True é repassado corretamente ao generate_response via flow."""
-    fake_rag.openai_client = object()  # simula OpenAI configurado
-    req = ChatRequest(message="oi", use_ollama=True)
+async def test_handle_chat_flow_uses_openai_by_default(chat_service, db_session, fake_rag):
+    """OpenAI e o fluxo padrao quando configurado."""
+    fake_rag.openai_client = object()
+    req = ChatRequest(message="oi")
     out = await chat_service.handle_chat(req, db_session)
-    assert out.llm_provider == "ollama"
-    # generate_response deve ter sido chamado com use_ollama=True
+    assert out.llm_provider == "openai"
     call_kwargs = fake_rag.generate_response.call_args
-    assert call_kwargs.kwargs.get("use_ollama") is True
+    assert call_kwargs.kwargs.get("use_ollama") is False
+
+
+@pytest.mark.asyncio
+async def test_handle_chat_falls_back_to_ollama_when_openai_fails(chat_service, db_session, fake_rag):
+    """Quando OpenAI falha, ChatService refaz com Ollama automaticamente."""
+    fake_rag.openai_client = object()
+    fake_rag.generate_response = AsyncMock(side_effect=[RuntimeError("openai down"), "resposta ollama"])
+
+    req = ChatRequest(message="oi")
+    out = await chat_service.handle_chat(req, db_session)
+
+    assert out.llm_provider == "ollama"
+    assert out.llm_fallback_reason
+    assert fake_rag.generate_response.await_count == 2
+    first_call = fake_rag.generate_response.await_args_list[0]
+    second_call = fake_rag.generate_response.await_args_list[1]
+    assert first_call.kwargs.get("use_ollama") is False
+    assert second_call.kwargs.get("use_ollama") is True

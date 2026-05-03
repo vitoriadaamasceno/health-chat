@@ -123,6 +123,8 @@ def render_assistant_message(
     sources: list[dict[str, Any]],
     processing_time_ms: float = 0.0,
     confidence: float = 0.0,
+    llm_provider: str | None = None,
+    llm_fallback_reason: str | None = None,
 ) -> None:
     """Render assistant output with a visual state card."""
     state = get_response_state(response_text)
@@ -168,6 +170,9 @@ def render_assistant_message(
     else:
         safe_response = html.escape(response_text).replace("\n", "<br>")
 
+    provider_label = "OpenAI" if llm_provider == "openai" else "Ollama" if llm_provider == "ollama" else "N/D"
+    fallback_suffix = f" | Fallback: {html.escape(llm_fallback_reason)}" if llm_fallback_reason else ""
+
     st.markdown(
         dedent(
             f"""
@@ -177,7 +182,7 @@ def render_assistant_message(
                     <span class="{badge_class}">{badge_text}</span>
                 </div>
                 <div class="chat-response-body">{safe_response}</div>
-                <div class="chat-response-caption">⏱️ Processado em {processing_time_ms:.0f}ms | Confiança: {confidence:.2%}</div>
+                <div class="chat-response-caption">⏱️ Processado em {processing_time_ms:.0f}ms | Confiança: {confidence:.2%} | Provider: {provider_label}{fallback_suffix}</div>
             </div>
             """
         ),

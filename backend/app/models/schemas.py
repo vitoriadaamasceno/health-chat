@@ -59,7 +59,10 @@ class ChatRequest(BaseModel):
 
     message: str = Field(..., min_length=1, max_length=5000)
     conversation_id: Optional[str] = None
-    use_ollama: Optional[bool] = False
+    use_ollama: Optional[bool] = Field(
+        default=None,
+        description="Legado: ignorado pelo backend. O provider e definido automaticamente.",
+    )
     strict_mode: Optional[bool] = None
     stream: Optional[bool] = False
     document_id: Optional[str] = Field(

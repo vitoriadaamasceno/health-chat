@@ -7,22 +7,26 @@
 - Toda entrada: `[YYYY-MM-DD]` + título + linha `Do instead:`.
 
 ## Execution & Validation (Highest Priority)
-1. **[2026-04-25] Cobertura mínima 90% — gate centralizado em `backend/.coveragerc`**
+1. **[2026-05-03] Frontend deve validar cobertura 100% com `pytest-cov` explícito**
+   Do instead: no container frontend, execute `pip install -q pytest pytest-cov && PYTHONPATH=/app pytest tests -q --cov=frontend_app --cov-report=term-missing --cov-fail-under=100`; sem `pytest-cov`, o gate de cobertura não roda.
+2. **[2026-04-25] Cobertura mínima 90% — gate centralizado em `backend/.coveragerc`**
    Do instead: rodar com `--cov=app` (qualquer invocação herda `fail_under = 90` do `.coveragerc`). Para subir o piso, editar **somente** `backend/.coveragerc` (CI e local lêem o mesmo arquivo). Não duplicar `--cov-fail-under` em workflow.
-2. **[2026-04-25] Workflow autoritativo de testes é `backend-ci-full.yml`; `compose-smoke.yml` é só smoke do compose**
-   Do instead: lint + pytest + cov (≥90) + eval ⇒ `backend-ci-full.yml` (`full-test-and-eval`). `compose-smoke.yml` (`compose-smoke`) só sobe o stack e checa `/api/health`. Não reintroduzir testes em `compose-smoke.yml`.
-3. **[2026-04-25] Não redefinir fixture `event_loop` em `tests/conftest.py`**
+3. **[2026-05-03] Workflow principal deve ser gateado por paths para economizar CI**
+   Do instead: usar um job `changes` com `dorny/paths-filter` e condicionar jobs de backend/frontend por área alterada; manter `workflow_dispatch` como override para rodar tudo manualmente.
+4. **[2026-04-25] Workflow autoritativo de testes backend é `backend-ci-full.yml`; `compose-smoke.yml` cobre stack + smoke frontend**
+   Do instead: lint + pytest + cov + eval backend ficam em `backend-ci-full.yml`; `compose-smoke.yml` valida `docker compose up`, health do backend e smoke E2E do frontend, sem duplicar suíte backend.
+5. **[2026-05-02] Runner real do eval local está em `backend/tests/e2e/evaluation/run_local_eval.py`**
+   Do instead: no container backend, execute `cd /app && PYTHONPATH=/app python tests/e2e/evaluation/run_local_eval.py`; o comando `python -m evaluation.run_local_eval` falha se o pacote `evaluation/` não estiver presente na imagem.
+6. **[2026-04-25] Não redefinir fixture `event_loop` em `tests/conftest.py`**
    Do instead: deixar a fixture default do pytest-asyncio (function-scoped). Uma `event_loop` session-scoped fecha o loop após o 1º arquivo e dispara cascata `RuntimeError: Event loop is closed` (49 falhas falsas).
-4. **[2026-04-25] Sempre rodar testes/lint via Docker compose, não venv local**
+7. **[2026-04-25] Sempre rodar testes/lint via Docker compose, não venv local**
    Do instead: `docker compose run --rm --entrypoint "" -v "$PWD/backend/tests:/app/tests" -v "$PWD/backend/pytest.ini:/app/pytest.ini" -v "$PWD/backend/.coveragerc:/app/.coveragerc" -e PYTHONPATH=/app backend pytest -q -m "not e2e" --cov=app --cov-report=term-missing`.
-5. **[2026-04-25] Antes de qualquer `docker compose up`, garantir `.env`**
+8. **[2026-04-25] Antes de qualquer `docker compose up`, garantir `.env`**
    Do instead: `[ -f .env ] || cp .env.example .env` e só então `docker compose up -d --build`.
-6. **[2026-04-25] Formatar `.py`: ordem é `isort` → `black` E sempre montar volumes do host**
+9. **[2026-04-25] Formatar `.py`: ordem é `isort` → `black` E sempre montar volumes do host**
    Do instead: `docker compose run --rm --entrypoint "" -v "$PWD/backend/app:/app/app" -v "$PWD/backend/tests:/app/tests" backend sh -c "cd /app && isort app tests && black app tests"`. Sem os mounts, o reformat fica no container efêmero e o `black --check` local mente "verde". `isort` antes de `black`. Versão pinada `black==23.12.1`; não criar `pyproject.toml`/`.flake8` sem ADR.
-7. **[2026-04-25] Lint bloqueante do CI usa subset de flake8 + black --check**
+10. **[2026-04-25] Lint bloqueante do CI usa subset de flake8 + black --check**
    Do instead: `docker compose run --rm --entrypoint "" backend sh -c "cd /app && flake8 . --select=E9,F63,F7,F82 && black --check app tests"`.
-8. **[2026-04-25] Rodar eval golden set após mexer em RAG**
-   Do instead: `docker compose run --rm --entrypoint "" backend python -m evaluation.run_local_eval`.
 
 ## RAG Pipeline Guardrails
 1. **[2026-04-25] Mudou provider/modelo/dimensão de embedding ⇒ bump `embedding_version`**
@@ -39,9 +43,11 @@
    Do instead: nos workflows que sobem só Postgres como service (não o stack Docker), adicionar passo `alembic upgrade head` antes de `pytest -q`; sem isso, `relation "documents" does not exist`.
 2. **[2026-04-25] E2E é opt-in; CI roda só em push `main` / dispatch / PR com label `run-e2e`**
    Do instead: tocou pipeline RAG ⇒ adicione a label `run-e2e` no PR ou rode local com `RUN_E2E=1`.
-3. **[2026-04-25] CI não tem container Chroma — código deve degradar**
+3. **[2026-05-02] E2E já gera PDF fallback quando o fixture padrão está ausente/ruim**
+   Do instead: se `backend/protocolo_febre_alta_teste.pdf` estiver vazio ou o PDF da raiz não existir, rode o E2E sem forçar `PDF_PATH`; `tests/e2e/test_rag_e2e.py` cria um PDF mínimo em `/tmp/e2e_reference_min.pdf`.
+4. **[2026-04-25] CI não tem container Chroma — código deve degradar**
    Do instead: novos call-sites de Chroma usam try/except + log.warning + fallback DB-only (já implementado no `RAGService.__init__`).
-4. **[2026-04-25] Fixtures reutilizáveis ficam em `backend/tests/conftest.py`**
+5. **[2026-04-25] Fixtures reutilizáveis ficam em `backend/tests/conftest.py`**
    Do instead: use `sample_chunks`, `sample_query`, `sample_document_metadata` em vez de redefinir.
 
 ## Shell & Command Reliability

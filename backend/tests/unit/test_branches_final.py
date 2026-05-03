@@ -79,16 +79,14 @@ async def test_upload_unlink_oserror_in_except(monkeypatch, tmp_path):
 
 
 def test_health_check_llm_not_configured(monkeypatch):
-    """Cobre linha 71: return 'not_configured' (use_ollama=False, has_external_llm()=True com openai_api_key vazio)."""
+    """Sem OpenAI configurada, healthcheck valida Ollama como fallback."""
     import asyncio
 
     from app.api import health as health_api
 
     monkeypatch.setattr(health_api.settings, "use_ollama", False)
-    # has_external_llm é método — patch via type
-    monkeypatch.setattr(type(health_api.settings), "has_external_llm", lambda self: True)
     monkeypatch.setattr(health_api.settings, "openai_api_key", "")
 
     status, info = asyncio.run(health_api.check_llm())
-    assert status == "not_configured"
-    assert info["type"] == "Ollama"
+    assert status in ("connected", "unreachable", "timeout", "failed")
+    assert info.get("type") in ("Ollama", None)

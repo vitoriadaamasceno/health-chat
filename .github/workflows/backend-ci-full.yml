@@ -3,9 +3,19 @@ name: backend-ci-full
 on:
   push:
     branches: [main]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/backend-ci-full.yml'
+      - 'docker-compose.yml'
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/backend-ci-full.yml'
+      - 'docker-compose.yml'
   workflow_dispatch:
 
 # Cancela execuções obsoletas no mesmo ref para economizar minutos de CI.
@@ -14,8 +24,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'docker-compose.yml'
+              - '.github/workflows/backend-ci-full.yml'
+            frontend:
+              - 'frontend/**'
+              - 'docker-compose.yml'
+              - '.github/workflows/backend-ci-full.yml'
+
   full-test-and-eval:
-    name: Full tests (inclui e2e) + RAG eval smoke
+    name: Backend lint + tests + coverage + eval smoke
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -77,4 +110,31 @@ jobs:
           fail_ci_if_error: false
       - name: Run local evaluation smoke
         working-directory: backend
-        run: python -m evaluation.run_local_eval
+        run: PYTHONPATH=. python tests/e2e/evaluation/run_local_eval.py
+
+  frontend-unit-tests:
+    name: Frontend unit tests
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-cov
+      - name: Run frontend tests
+        working-directory: frontend
+        run: |
+          PYTHONPATH=. pytest tests -q \
+            --cov=frontend_app \
+            --cov-report=term-missing \
+            --cov-fail-under=100

@@ -49,13 +49,8 @@ class ChatService:
         query = self._apply_guardrails(request.message)
         history = self._history_as_turns(db, conversation_id) if conversation else []
 
-        requested_openai = not bool(request.use_ollama)
-        openai_unavailable = self.rag_service.openai_client is None
         llm_fallback_reason: str | None = None
-        llm_provider = "ollama" if request.use_ollama else "openai"
-        if requested_openai and openai_unavailable:
-            llm_fallback_reason = "OpenAI não configurado; resposta gerada via Ollama"
-            llm_provider = "ollama"
+        llm_provider = "openai"
 
         # Captura das fontes retornadas pelo retrieve_fn para uso pós-grafo
         # (citações inline, confidence, persistência).
@@ -67,15 +62,40 @@ class ChatService:
             _sources_ref.extend(srcs)
             return [s.text_snippet for s in srcs]
 
+        async def _generate_fn(q: str, ctx: list[str]) -> str:
+            nonlocal llm_provider, llm_fallback_reason
+
+            try:
+                answer = await self.rag_service.generate_response(
+                    query=q,
+                    context=ctx,
+                    use_ollama=False,
+                    strict_mode=request.strict_mode,
+                    raise_on_openai_error=True,
+                )
+            except Exception as exc:  # noqa: BLE001 - fallback deliberado para LLM local
+                logger.warning("OpenAI failed, falling back to Ollama: %s", exc)
+                llm_provider = "ollama"
+                llm_fallback_reason = "OpenAI indisponivel/com erro; resposta gerada via Ollama"
+                return await self.rag_service.generate_response(
+                    query=q,
+                    context=ctx,
+                    use_ollama=True,
+                    strict_mode=request.strict_mode,
+                )
+
+            if self.rag_service.openai_client is None:
+                llm_provider = "ollama"
+                llm_fallback_reason = "OpenAI nao configurado; resposta gerada via Ollama"
+            else:
+                llm_provider = "openai"
+                llm_fallback_reason = None
+            return answer
+
         flow = LangGraphFlow(
             rewrite_fn=lambda q, h: self.rag_service.rewrite_query(q, history=h),
             retrieve_fn=_retrieve_fn,
-            generate_fn=lambda q, ctx: self.rag_service.generate_response(
-                query=q,
-                context=ctx,
-                use_ollama=bool(request.use_ollama),
-                strict_mode=request.strict_mode,
-            ),
+            generate_fn=_generate_fn,
         )
 
         with trace_step(

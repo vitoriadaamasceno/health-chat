@@ -83,7 +83,8 @@ docker compose run --rm --entrypoint "" \
 RAG eval smoke (golden set):
 
 ```bash
-docker compose run --rm --entrypoint "" backend python -m evaluation.run_local_eval
+docker compose run --rm --entrypoint "" -e PYTHONPATH=/app backend sh -c \
+  "cd /app && python tests/e2e/evaluation/run_local_eval.py"
 ```
 
 E2E (opt-in locally, runs in CI on `main` pushes / `workflow_dispatch` / PRs labeled
@@ -143,7 +144,7 @@ cd backend
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 EMBEDDING_PROVIDER=hash AUTH_ENABLED=false pytest -q --cov=app --cov-report=term-missing
-EMBEDDING_PROVIDER=hash python -m evaluation.run_local_eval
+EMBEDDING_PROVIDER=hash PYTHONPATH=. python tests/e2e/evaluation/run_local_eval.py
 ```
 
 O `.coveragerc` aplica `fail_under = 90` automaticamente — falhar a meta
@@ -180,11 +181,11 @@ backend/
                       # embeddings, reranker, source_filter, guardrails, observability
     prompts/          # *.md prompt templates (answer_with_citations, no_context, rewrite_query)
     utils/            # exceptions, logging (structlog), validators
-  evaluation/         # golden_set.json + run_local_eval.py (used by CI)
   tests/
     conftest.py, test_api.py, test_config.py
     unit/             # test_guardrails.py, test_source_filter.py
     e2e/              # test_rag_e2e.py (opt-in via RUN_E2E=1)
+      evaluation/     # golden_set.json + run_local_eval.py (used by CI/local smoke)
 frontend/
   Dockerfile, entrypoint.sh, requirements.txt, streamlit_app.py (entry)
   frontend_app/
@@ -230,7 +231,7 @@ Notes:
 1. `cp .env.example .env` (if missing) and `docker compose up -d --build`.
 2. `docker compose run --rm --entrypoint "" backend sh -c "cd /app && flake8 . --select=E9,F63,F7,F82 && black --check app tests"`.
 3. Backend tests: command in §2.2.
-4. `docker compose run --rm --entrypoint "" backend python -m evaluation.run_local_eval`.
+4. `docker compose run --rm --entrypoint "" -e PYTHONPATH=/app backend sh -c "cd /app && python tests/e2e/evaluation/run_local_eval.py"`.
 5. Frontend tests if you touched `frontend/`.
 6. If you touched the RAG pipeline (chunking / embeddings / retrieval / prompts / chat
    service / langgraph flow), run the E2E suite locally (§2.2) **or** add the `run-e2e`

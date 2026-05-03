@@ -48,6 +48,6 @@ e [docs/adr/0003-extracted-collaborators-srp.md](../../docs/adr/0003-extracted-c
 
 ## Testes obrigatórios para mudanças no pipeline
 1. `pytest -q -m "not e2e"` (unit + integração).
-2. `python -m evaluation.run_local_eval` (golden set smoke).
+2. `PYTHONPATH=/app python tests/e2e/evaluation/run_local_eval.py` (golden set smoke, dentro do container backend em `/app`).
 3. **E2E**: rode localmente OU adicione a label `run-e2e` no PR para
    acionar o job `e2e` no CI (ver `.github/workflows/backend-ci-full.yml`).

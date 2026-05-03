@@ -1,7 +1,7 @@
 """Lightweight local evaluation runner.
 
 Usage:
-  python -m evaluation.run_local_eval
+    PYTHONPATH=. python tests/e2e/evaluation/run_local_eval.py
 
 This is intentionally simple and dependency-light; it computes keyword coverage
 as a smoke metric while a full Ragas/DeepEval pipeline is not wired yet.
@@ -60,8 +60,7 @@ def _load_fixture_chunks(fixture_path: Path) -> list[dict]:
         text = fixture_path.read_text(encoding="utf-8")
         paragraphs = [part.strip() for part in text.split("\n\n") if part.strip()]
         return [
-            {"chunk_index": index, "text": paragraph, "page_number": 1}
-            for index, paragraph in enumerate(paragraphs)
+            {"chunk_index": index, "text": paragraph, "page_number": 1} for index, paragraph in enumerate(paragraphs)
         ]
 
     fixture_bytes = fixture_path.read_bytes()
@@ -100,9 +99,7 @@ def main() -> None:
         score_text = "\n".join([answer, *context])
         coverage = keyword_coverage(score_text, row.get("expected_keywords") or [])
         total += coverage
-        print(
-            f"{row['id']}: coverage={coverage:.2f} | context_chunks={len(context)} | question={question}"
-        )
+        print(f"{row['id']}: coverage={coverage:.2f} | context_chunks={len(context)} | question={question}")
 
     avg = total / max(1, len(rows))
     print(f"\nAverage keyword coverage: {avg:.2f}")

@@ -16,7 +16,7 @@
 - [ ] `cp .env.example .env` aplicado e `docker compose up -d --build` ok
 - [ ] Lint bloqueante: `flake8 . --select=E9,F63,F7,F82 && black --check app tests`
 - [ ] Backend: `pytest -q -m "not e2e"` (cobertura ≥ 90% via `.coveragerc`)
-- [ ] Eval smoke: `python -m evaluation.run_local_eval`
+- [ ] Eval smoke: `docker compose run --rm --entrypoint "" -e PYTHONPATH=/app backend sh -c "cd /app && python tests/e2e/evaluation/run_local_eval.py"`
 - [ ] Frontend tests (se tocou `frontend/`)
 - [ ] E2E rodado local **ou** label `run-e2e` adicionada (se tocou pipeline RAG)
 - [ ] ADR criado/atualizado em `docs/adr/` (se mudança arquitetural)

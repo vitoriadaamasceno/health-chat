@@ -48,16 +48,26 @@ def _render_sidebar(api_client: ApiClient) -> None:
 def _render_settings_tab() -> None:
     st.subheader("Configurações")
     available_llm_options = detect_available_llm_options()
-    if len(available_llm_options) > 1:
-        model_choice = st.radio(
-            "Modelo LLM",
-            [label for label, _ in available_llm_options],
-            index=next((index for index, (_, value) in enumerate(available_llm_options) if value == "ollama"), 0),
-            help="Escolha o modelo de linguagem",
-        )
-        st.caption(f"Modelo selecionado: {model_choice}")
+    provider_values = {value for _, value in available_llm_options}
+    openai_configured = "openai" in provider_values
+    provider_labels = [label for label, _ in available_llm_options]
+
+    if openai_configured:
+        st.success("OpenAI configurada: provider primario para geracao de respostas.")
+        st.caption("Fallback automatico ativo: em caso de erro na OpenAI, a aplicacao usa Ollama.")
     else:
-        st.info("Nenhuma LLM externa detectada. Ollama está sendo usado automaticamente.")
+        st.info("OpenAI nao configurada. Ollama esta sendo usado automaticamente.")
+
+    st.markdown("### Diagnostico LLM")
+    st.markdown(
+        "\n".join(
+            [
+                f"- **Provider primario:** {'OpenAI' if openai_configured else 'Ollama'}",
+                "- **Fallback automatico:** Ollama",
+                f"- **Providers detectados no ambiente:** {', '.join(provider_labels)}",
+            ]
+        )
+    )
 
     st.markdown("---")
     st.session_state.use_stream = st.toggle(

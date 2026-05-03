@@ -93,6 +93,7 @@ def _make_streamlit_stub():
     mod.caption = lambda *a, **k: None
     mod.metric = lambda *a, **k: None
     mod.button = lambda *a, **k: False
+    mod.text_input = lambda *a, **k: ""
     mod.text_area = lambda *a, **k: ""
     mod.file_uploader = lambda *a, **k: None
     mod.chat_input = lambda *a, **k: None

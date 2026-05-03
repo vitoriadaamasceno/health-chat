@@ -1,6 +1,7 @@
 """Cobertura de app.seed_data."""
 from unittest.mock import MagicMock
 
+
 def test_seed_creates_users(monkeypatch):
     from app import seed_data
 

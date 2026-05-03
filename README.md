@@ -112,7 +112,8 @@ docker compose logs -f frontend
 docker compose run --rm --entrypoint "" backend pytest -q
 
 # Avaliação local (golden set)
-docker compose run --rm --entrypoint "" backend python -m evaluation.run_local_eval
+docker compose run --rm --entrypoint "" -e PYTHONPATH=/app backend sh -c \
+  "cd /app && python tests/e2e/evaluation/run_local_eval.py"
 
 # Acessar shell do container
 docker compose exec backend bash
@@ -175,7 +176,7 @@ streamlit run streamlit_app.py
     -v "$PWD/frontend/tests:/app/tests" \
     -e PYTHONPATH=/app frontend sh -c "pip install -q pytest && pytest tests -q"
   ```
-- **Avaliação RAG (smoke)**: `docker compose run --rm --entrypoint "" backend python -m evaluation.run_local_eval`
+- **Avaliação RAG (smoke)**: `docker compose run --rm --entrypoint "" -e PYTHONPATH=/app backend sh -c "cd /app && python tests/e2e/evaluation/run_local_eval.py"`
 - **Teste E2E do RAG (opt-in)**: requer a stack no ar e o PDF `guia-vigilancia-saude.pdf` na raiz. Executa upload + pergunta + validação da resposta:
 
   ```bash

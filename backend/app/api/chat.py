@@ -66,6 +66,8 @@ async def chat_stream(
             "confidence": result.confidence,
             "processing_time_ms": result.processing_time_ms,
             "sources": [source.model_dump() for source in result.sources],
+            "llm_provider": result.llm_provider,
+            "llm_fallback_reason": result.llm_fallback_reason,
         }
         yield f"data: {json.dumps(payload)}\n\n"
 

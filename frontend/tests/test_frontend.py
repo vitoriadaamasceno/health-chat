@@ -466,7 +466,16 @@ class TestChatFeature:
         from frontend_app.features import chat as feat
 
         streamlit_stub.session_state["messages"] = []
-        streamlit_stub.chat_input = lambda *a, **k: None
+        streamlit_stub.text_input = lambda *a, **k: ""
+        streamlit_stub.button = lambda *a, **k: False
+        feat.render_chat_interface(MagicMock())
+
+    def test_render_history_with_user_message(self, streamlit_stub, reset_modules):
+        from frontend_app.features import chat as feat
+
+        streamlit_stub.session_state["messages"] = [{"role": "user", "content": "historico"}]
+        streamlit_stub.text_input = lambda *a, **k: ""
+        streamlit_stub.button = lambda *a, **k: False
         feat.render_chat_interface(MagicMock())
 
     def test_render_with_input_stream(self, monkeypatch, streamlit_stub, reset_modules):
@@ -475,11 +484,37 @@ class TestChatFeature:
         streamlit_stub.session_state["messages"] = [{"role": "assistant", "content": "x"}]
         streamlit_stub.session_state["use_stream"] = True
         streamlit_stub.session_state["conversation_id"] = None
-        streamlit_stub.chat_input = lambda *a, **k: "pergunta"
+        streamlit_stub.text_input = lambda *a, **k: "pergunta"
+        streamlit_stub.button = lambda *a, **k: True
 
         api = MagicMock()
         api.stream_chat_message.return_value = (iter(["- ans | "]), {"conversation_id": "x", "sources": [], "processing_time_ms": 0, "confidence": 0})
         feat.render_chat_interface(api)
+
+    def test_render_with_input_stream_strict_response(self, streamlit_stub, reset_modules):
+        from frontend_app.features import chat as feat
+
+        streamlit_stub.session_state["messages"] = []
+        streamlit_stub.session_state["use_stream"] = True
+        streamlit_stub.session_state["conversation_id"] = None
+        streamlit_stub.text_input = lambda *a, **k: "pergunta"
+        streamlit_stub.button = lambda *a, **k: True
+
+        api = MagicMock()
+        api.stream_chat_message.return_value = (
+            iter(['- resposta | Evidência: "trecho"']),
+            {
+                "conversation_id": "conv-stream",
+                "sources": [],
+                "processing_time_ms": 20,
+                "confidence": 0.8,
+                "llm_provider": "openai",
+                "llm_fallback_reason": None,
+            },
+        )
+
+        feat.render_chat_interface(api)
+        assert streamlit_stub.session_state["messages"][-1]["role"] == "assistant"
 
     def test_render_with_input_no_stream(self, monkeypatch, streamlit_stub, reset_modules):
         from frontend_app.features import chat as feat
@@ -487,7 +522,8 @@ class TestChatFeature:
         streamlit_stub.session_state["messages"] = []
         streamlit_stub.session_state["use_stream"] = False
         streamlit_stub.session_state["conversation_id"] = None
-        streamlit_stub.chat_input = lambda *a, **k: "pergunta"
+        streamlit_stub.text_input = lambda *a, **k: "pergunta"
+        streamlit_stub.button = lambda *a, **k: True
 
         api = MagicMock()
         api.send_chat_message.return_value = {
@@ -506,7 +542,8 @@ class TestChatFeature:
         streamlit_stub.session_state["messages"] = []
         streamlit_stub.session_state["use_stream"] = False
         streamlit_stub.session_state["conversation_id"] = None
-        streamlit_stub.chat_input = lambda *a, **k: "pergunta"
+        streamlit_stub.text_input = lambda *a, **k: "pergunta"
+        streamlit_stub.button = lambda *a, **k: True
 
         api = MagicMock()
         api.send_chat_message.side_effect = FrontendApiError("oops")
@@ -518,7 +555,8 @@ class TestChatFeature:
         streamlit_stub.session_state["messages"] = []
         streamlit_stub.session_state["use_stream"] = False
         streamlit_stub.session_state["conversation_id"] = None
-        streamlit_stub.chat_input = lambda *a, **k: "pergunta"
+        streamlit_stub.text_input = lambda *a, **k: "pergunta"
+        streamlit_stub.button = lambda *a, **k: True
 
         api = MagicMock()
         api.send_chat_message.side_effect = RuntimeError("oops")
@@ -541,20 +579,27 @@ class TestChatFeature:
         streamlit_stub.session_state["conversation_id"] = None
         feat._validate_and_render_response({"response": "texto livre", "conversation_id": "c"})
 
-    def test_render_llm_selector_external(self, monkeypatch, streamlit_stub, reset_modules):
+    def test_handle_chat_response_payload_without_use_ollama(self, streamlit_stub, reset_modules):
         from frontend_app.features import chat as feat
 
-        streamlit_stub.radio = lambda *a, **k: "OpenAI GPT-4o"
-        out = feat._render_llm_selector(
-            [("OpenAI GPT-4o", "openai"), ("Ollama Local", "ollama")], True
-        )
-        assert out is False
+        streamlit_stub.session_state["use_stream"] = False
+        streamlit_stub.session_state["conversation_id"] = "conv-1"
 
-    def test_render_llm_selector_no_external(self, streamlit_stub, reset_modules):
-        from frontend_app.features import chat as feat
+        api = MagicMock()
+        api.send_chat_message.return_value = {
+            "response": '- ans | Evidência: "abc"',
+            "conversation_id": "conv-1",
+            "sources": [],
+            "processing_time_ms": 10,
+            "confidence": 0.3,
+            "llm_provider": "openai",
+            "llm_fallback_reason": None,
+        }
 
-        out = feat._render_llm_selector([("Ollama Local", "ollama")], False)
-        assert out is True
+        feat._handle_chat_response(api, "pergunta")
+
+        payload = api.send_chat_message.call_args.args[0]
+        assert "use_ollama" not in payload
 
     def test_notify_status_warning(self, streamlit_stub, reset_modules):
         from frontend_app.features import chat as feat
@@ -562,6 +607,29 @@ class TestChatFeature:
         feat._notify_response_status("Evidência insuficiente para isso")
         feat._notify_response_status("gerador de linguagem não está disponível")
         feat._notify_response_status("ok normal")
+
+    def test_render_llm_banner_without_openai(self, monkeypatch, reset_modules):
+        from frontend_app.features import chat as feat
+
+        monkeypatch.setattr(feat, "detect_available_llm_options", lambda: [("Ollama Local", "ollama")])
+        feat._render_llm_diagnostic_banner()
+
+    def test_render_llm_banner_with_openai(self, monkeypatch, reset_modules):
+        from frontend_app.features import chat as feat
+
+        monkeypatch.setattr(
+            feat,
+            "detect_available_llm_options",
+            lambda: [("OpenAI GPT-4o", "openai"), ("Ollama Local", "ollama")],
+        )
+        feat._render_llm_diagnostic_banner()
+
+    def test_render_llm_status_variants(self, reset_modules):
+        from frontend_app.features import chat as feat
+
+        feat._render_llm_status("ollama", "timeout na OpenAI")
+        feat._render_llm_status("ollama", None)
+        feat._render_llm_status("openai", None)
 
 
 # === app.py and streamlit_app.py ===
@@ -576,7 +644,10 @@ class TestApp:
         import runpy
 
         # main() é chamada se __name__ == "__main__"; aqui só importamos
-        import frontend.streamlit_app as sa  # noqa: F401
+        try:
+            import frontend.streamlit_app as sa  # noqa: F401
+        except ModuleNotFoundError:
+            import streamlit_app as sa  # noqa: F401
 
     def test_render_settings_with_external(self, monkeypatch, streamlit_stub, reset_modules):
         from frontend_app import app as appmod

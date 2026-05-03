@@ -139,10 +139,9 @@ def test_delete_document_unlink_oserror(client, monkeypatch, tmp_path):
 
 
 def test_check_llm_no_external_no_use_ollama(monkeypatch):
-    """Cobre branch use_ollama=False mas has_external_llm=False (linha 71)."""
+    """Sem OpenAI configurada, healthcheck valida o Ollama como fallback."""
     from app.api import health as health_api
 
-    monkeypatch.setattr(health_api.settings, "use_ollama", False)
     monkeypatch.setattr(health_api.settings, "openai_api_key", None)
 
     fake = MagicMock(status_code=200)

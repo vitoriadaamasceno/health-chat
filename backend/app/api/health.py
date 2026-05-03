@@ -51,25 +51,24 @@ async def check_chromadb() -> Tuple[str, Dict[str, Any]]:
 async def check_llm() -> Tuple[str, Dict[str, Any]]:
     """Check LLM availability (OpenAI or Ollama)"""
     try:
-        if settings.use_ollama or not settings.has_external_llm():
-            # Check Ollama
-            url = f"{settings.ollama_base_url}/api/tags"
-            response = requests.get(url, timeout=2)
-            if response.status_code == 200:
-                models = response.json().get("models", [])
-                return "connected", {
-                    "type": "Ollama",
-                    "model": settings.ollama_model,
-                    "available_models": len(models),
-                }
-            return "unreachable", {"type": "Ollama"}
-
         if settings.openai_api_key:
-            return "configured", {"type": "OpenAI", "model": settings.openai_model}
-        return "not_configured", {
-            "type": "Ollama",
-            "message": "No external LLM configured; Ollama unavailable",
-        }
+            return "configured", {
+                "type": "OpenAI",
+                "model": settings.openai_model,
+                "fallback": "Ollama",
+            }
+
+        # Sem provider externo, validamos o fallback local que sera usado pela aplicacao.
+        url = f"{settings.ollama_base_url}/api/tags"
+        response = requests.get(url, timeout=2)
+        if response.status_code == 200:
+            models = response.json().get("models", [])
+            return "connected", {
+                "type": "Ollama",
+                "model": settings.ollama_model,
+                "available_models": len(models),
+            }
+        return "unreachable", {"type": "Ollama"}
     except requests.exceptions.Timeout:
         logger.error("LLM health check timeout")
         return "timeout", {"message": "Request timeout"}

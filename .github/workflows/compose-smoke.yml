@@ -9,8 +9,18 @@ name: Docker Compose smoke
 on:
   push:
     branches: [main, develop]
+    paths:
+      - 'docker-compose.yml'
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/compose-smoke.yml'
   pull_request:
     branches: [main, develop]
+    paths:
+      - 'docker-compose.yml'
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/compose-smoke.yml'
   workflow_dispatch:
 
 concurrency:
@@ -49,6 +59,15 @@ jobs:
           docker compose ps
           docker compose logs backend --tail=200
           exit 1
+
+      - name: Frontend E2E smoke
+        run: |
+          docker compose run --rm --entrypoint "" \
+            -e PYTHONPATH=/app \
+            -e RUN_FRONTEND_E2E=1 \
+            -e FRONTEND_URL=http://frontend:8501 \
+            -e BACKEND_URL=http://backend:8000 \
+            frontend sh -c "pip install -q pytest && pytest tests/e2e/test_frontend_e2e.py -q"
 
       - name: Show service status
         if: always()

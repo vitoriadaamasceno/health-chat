@@ -11,6 +11,8 @@ def initialize_session_state() -> None:
         "messages": [],
         "uploaded_documents": [],
         "use_stream": True,
+        "chat_submitting": False,
+        "chat_draft_message": "",
     }
     for key, value in defaults.items():
         if key not in st.session_state:

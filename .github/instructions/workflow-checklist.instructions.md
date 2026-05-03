@@ -26,7 +26,8 @@ docker compose run --rm --entrypoint "" \
   --cov=app --cov-report=term-missing
 
 # Eval smoke (golden set)
-docker compose run --rm --entrypoint "" backend python -m evaluation.run_local_eval
+docker compose run --rm --entrypoint "" -e PYTHONPATH=/app backend sh -c \
+  "cd /app && python tests/e2e/evaluation/run_local_eval.py"
 ```
 
 Falhou ⇒ corrigir antes de prosseguir.
