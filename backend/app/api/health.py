@@ -2,6 +2,7 @@
 Health check endpoints with dependency validation
 """
 import logging
+import time
 from datetime import datetime
 from typing import Any, Dict, Tuple
 
@@ -16,6 +17,37 @@ from app.models.schemas import HealthCheck
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+_OPENAI_HEALTH_CACHE_TTL_SECONDS = 60.0
+_openai_health_cache: dict[str, Any] = {"checked_at": 0.0, "ok": False}
+
+
+def _is_openai_available() -> bool:
+    """Validate OpenAI API key with short timeout and short-lived cache."""
+    now = time.time()
+    checked_at = float(_openai_health_cache.get("checked_at", 0.0))
+    if now - checked_at < _OPENAI_HEALTH_CACHE_TTL_SECONDS:
+        return bool(_openai_health_cache.get("ok", False))
+
+    headers = {"Authorization": f"Bearer {settings.openai_api_key}"}
+    try:
+        response = requests.get(
+            "https://api.openai.com/v1/models",
+            headers=headers,
+            timeout=1.5,
+        )
+        ok = response.status_code == 200
+        if not ok:
+            logger.warning(
+                "OpenAI health check failed with status %s. Falling back to Ollama.",
+                response.status_code,
+            )
+    except requests.RequestException as exc:
+        logger.warning("OpenAI health check request failed. Falling back to Ollama: %s", exc)
+        ok = False
+
+    _openai_health_cache["checked_at"] = now
+    _openai_health_cache["ok"] = ok
+    return ok
 
 
 async def check_database(db: Session) -> Tuple[str, Dict[str, Any]]:
@@ -51,25 +83,29 @@ async def check_chromadb() -> Tuple[str, Dict[str, Any]]:
 async def check_llm() -> Tuple[str, Dict[str, Any]]:
     """Check LLM availability (OpenAI or Ollama)"""
     try:
-        if settings.use_ollama or not settings.has_external_llm():
-            # Check Ollama
-            url = f"{settings.ollama_base_url}/api/tags"
-            response = requests.get(url, timeout=2)
-            if response.status_code == 200:
-                models = response.json().get("models", [])
-                return "connected", {
-                    "type": "Ollama",
-                    "model": settings.ollama_model,
-                    "available_models": len(models),
-                }
-            return "unreachable", {"type": "Ollama"}
+        openai_available = bool(settings.openai_api_key) and _is_openai_available()
+        if openai_available:
+            return "configured", {
+                "type": "OpenAI",
+                "model": settings.openai_model,
+                "fallback": "Ollama",
+            }
 
-        if settings.openai_api_key:
-            return "configured", {"type": "OpenAI", "model": settings.openai_model}
-        return "not_configured", {
-            "type": "Ollama",
-            "message": "No external LLM configured; Ollama unavailable",
-        }
+        if settings.openai_api_key and not openai_available:
+            logger.warning("OpenAI unavailable in healthcheck. Using Ollama as active provider.")
+
+        # Sem provider externo, validamos o fallback local que sera usado pela aplicacao.
+        url = f"{settings.ollama_base_url}/api/tags"
+        response = requests.get(url, timeout=2)
+        if response.status_code == 200:
+            models = response.json().get("models", [])
+            return "connected", {
+                "type": "Ollama",
+                "model": settings.ollama_model,
+                "available_models": len(models),
+                "fallback_from": "OpenAI" if settings.openai_api_key else None,
+            }
+        return "unreachable", {"type": "Ollama"}
     except requests.exceptions.Timeout:
         logger.error("LLM health check timeout")
         return "timeout", {"message": "Request timeout"}

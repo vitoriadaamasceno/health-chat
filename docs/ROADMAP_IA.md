@@ -33,7 +33,7 @@ Aplicação atual é um chatbot de vigilância em saúde onde o operador faz upl
 10. Índice de full-text search: [backend/alembic/versions/20260425_0002_document_chunks_fts_index.py](../backend/alembic/versions/20260425_0002_document_chunks_fts_index.py)
 11. Tracing/observabilidade estruturada: [backend/app/services/observability.py](../backend/app/services/observability.py)
 12. Reranker cross-encoder opcional: [backend/app/services/reranker.py](../backend/app/services/reranker.py)
-13. Workflow de CI com testes e avaliação: [.github/workflows/backend-ci.yml](../.github/workflows/backend-ci.yml)
+13. Workflow de CI com testes e avaliação: [.github/workflows/backend-ci-full.yml](../.github/workflows/backend-ci-full.yml)
 
 ### Não-escopo
 1. Fine-tuning de LLMs.
@@ -66,7 +66,7 @@ Referência: [backend/app/api/chat.py](../backend/app/api/chat.py#L88).
 ### Problemas críticos identificados
 1. **LangGraph não ativo no runtime principal**: permanece em scaffold por conflito de dependências com a stack atual de LangChain.
 2. ✅ Resolvido — observabilidade LLM com tracing estruturado em [backend/app/services/observability.py](../backend/app/services/observability.py); eventos compatíveis com Langfuse/Phoenix são emitidos como logs e podem ser exportados via collector.
-3. ✅ Resolvido — workflow [.github/workflows/backend-ci.yml](../.github/workflows/backend-ci.yml) executa `pytest` e o runner de avaliação a cada push/PR.
+3. ✅ Resolvido — workflow [.github/workflows/backend-ci-full.yml](../.github/workflows/backend-ci-full.yml) executa `pytest` e o runner de avaliação a cada push/PR.
 4. ✅ Resolvido (opt-in) — cross-encoder reranker plugável em [backend/app/services/reranker.py](../backend/app/services/reranker.py); ativado via `settings.reranker_enabled`. `sentence-transformers` permanece dependência opcional para manter a imagem Docker leve.
 5. **`confidence` ainda heurística**: usa scores normalizados do reranker quando disponível, mas sem calibração estatística formal (Platt scaling) — pendente.
 6. **Validação estrita continua intencionalmente rígida** para preservar ancoragem documental no frontend.

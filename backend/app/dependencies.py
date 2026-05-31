@@ -118,8 +118,8 @@ def _build_rag_service():
     Imported lazily to avoid initializing the embedding/vector clients at
     module import time (e.g. during Alembic runs or tests that don't need RAG).
     """
-    from app.services.embeddings import build_embedding_provider
-    from app.services.rag_service import RAGService
+    from app.services.rag.embeddings import build_embedding_provider
+    from app.services.rag.rag_service import RAGService
 
     return RAGService(embedding_provider=build_embedding_provider())
 
