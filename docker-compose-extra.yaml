@@ -1,0 +1,38 @@
+services:
+  # PostgreSQL Database
+  ollama:
+    image: ollama/ollama:latest
+    container_name: chatbot-ollama
+    profiles:
+      - dev
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - chatbot_network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Uncomment to auto-pull a model on startup
+    # command: ollama serve & sleep 5 && ollama pull llama2 && sleep infinity
+
+volumes:
+  ollama_data:
+    driver: local
+
+networks:
+  chatbot_network:
+    driver: bridge
+

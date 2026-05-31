@@ -86,7 +86,7 @@ EMBEDDING_PROVIDER=openai
 
 E recrie o backend: `docker compose up -d --force-recreate backend`.
 
-### 4. Rodar migrations e seed (executados automaticamente pelo `entrypoint.sh`)
+### 4. Rodar migrations
 
 O entrypoint do backend já roda `alembic upgrade head` no boot. Para forçar manualmente:
 
@@ -169,34 +169,6 @@ streamlit run streamlit_app.py
     -e PYTHONPATH=/app backend pytest -q -m "not e2e"
   ```
 
-- **Testes unitários (frontend)**:
-
-  ```bash
-  docker compose run --rm --entrypoint "" \
-    -v "$PWD/frontend/tests:/app/tests" \
-    -e PYTHONPATH=/app frontend sh -c "pip install -q pytest && pytest tests -q"
-  ```
-- **Avaliação RAG (smoke)**: `docker compose run --rm --entrypoint "" -e PYTHONPATH=/app backend sh -c "cd /app && python tests/e2e/evaluation/run_local_eval.py"`
-- **Teste E2E do RAG (opt-in)**: requer a stack no ar e o PDF `guia-vigilancia-saude.pdf` na raiz. Executa upload + pergunta + validação da resposta:
-
-  ```bash
-  docker compose up -d backend chroma postgres ollama
-  docker compose run --rm --entrypoint "" \
-    -v "$PWD/backend/tests:/app/tests" \
-    -v "$PWD/backend/pytest.ini:/app/pytest.ini" \
-    -v "$PWD/guia-vigilancia-saude.pdf:/app/guia-vigilancia-saude.pdf:ro" \
-    -e PYTHONPATH=/app -e RUN_E2E=1 \
-    -e BACKEND_URL=http://backend:8000 \
-    -e PDF_PATH=/app/guia-vigilancia-saude.pdf \
-    backend pytest tests/e2e -m e2e -v
-  ```
-
-  O teste sobe o PDF (se ainda não estiver indexado), pergunta o CID-10 da sífilis congênita e valida que a resposta contém `A50` com fontes citadas.
-
-- **CI**: pipeline GitHub Actions em [.github/workflows/backend-ci-full.yml](.github/workflows/backend-ci-full.yml) executa `pytest` + avaliação a cada push/PR. O E2E é opt-in e não roda no CI por padrão.
-
----
-
 ## 🛠 Troubleshooting
 
 | Sintoma | Causa provável | Solução |
@@ -213,6 +185,5 @@ streamlit run streamlit_app.py
 
 - [📐 Diagramas de Arquitetura e Fluxos](docs/DIAGRAMS.md)
 - [📘 Guia de Arquitetura](docs/ARCHITECTURE.md)
-- [� Design Document (camadas, decisões, testes)](docs/DESIGN.md)
 - [�🔌 Especificação de APIs](docs/API.md)
 - [🗺️ Roadmap de IA](docs/ROADMAP_IA.md)

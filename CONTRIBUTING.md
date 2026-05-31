@@ -15,6 +15,12 @@ o backend (FastAPI) e o frontend (Streamlit) deste chatbot RAG.
 docker compose up -d --build
 ```
 
+O bootstrap do banco não cria usuários padrão. Se precisar inicializar as tabelas manualmente, rode:
+
+```bash
+docker compose exec backend alembic upgrade head
+```
+
 Serviços expostos:
 
 - Backend: <http://localhost:8000>
