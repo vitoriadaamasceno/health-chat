@@ -17,9 +17,10 @@ docker compose up -d --build
 
 O bootstrap do banco não cria usuários padrão. Se precisar inicializar as tabelas manualmente, rode:
 
-```bash
-docker compose exec backend alembic upgrade head
-```
+    docker compose exec backend alembic upgrade head
+
+> Para habilitar Ollama via Docker, suba também o compose extra:
+> `docker compose -f docker-compose.yml -f docker-compose-extra.yaml up -d`
 
 Serviços expostos:
 
