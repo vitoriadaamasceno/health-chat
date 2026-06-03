@@ -185,5 +185,5 @@ streamlit run streamlit_app.py
 
 - [📐 Diagramas de Arquitetura e Fluxos](docs/DIAGRAMS.md)
 - [📘 Guia de Arquitetura](docs/ARCHITECTURE.md)
-- [�🔌 Especificação de APIs](docs/API.md)
+- [🔌 Especificação de APIs](docs/API.md)
 - [🗺️ Roadmap de IA](docs/ROADMAP_IA.md)
