@@ -3,9 +3,7 @@ services:
   ollama:
     image: ollama/ollama:latest
     container_name: chatbot-ollama
-    profiles:
-      - dev
-    ports:
+    # Enabled by including docker-compose-extra.yaml (no additional profile required)
       - "11434:11434"
     volumes:
       - ollama_data:/root/.ollama
