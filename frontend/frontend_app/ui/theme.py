@@ -294,11 +294,5 @@ def display_disclaimer() -> None:
 
         Este chatbot é uma ferramenta de **apoio informativo** baseada em documentos de vigilância em saúde.
 
-        **Ele NÃO substitui:**
-        - Consulta com profissional de saúde qualificado
-        - Diagnóstico clínico profissional
-        - Atendimento médico emergencial
-
-        Em caso de emergência, procure **imediatamente** um serviço de saúde.
         """
     )

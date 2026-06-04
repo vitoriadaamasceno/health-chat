@@ -206,9 +206,6 @@ class MessageRepository(BaseRepository[Message]):
 #     db = SessionLocal()
 #     user_repo = UserRepository(db)
 #
-#     # Get user by email
-#     user = user_repo.get_by_email("admin@chatbot.local")
-#
 #     # Get all active users
 #     active_users = user_repo.get_active_users()
 #
