@@ -85,6 +85,34 @@ class ApiClient:
     def delete_document(self, document_id: str) -> dict[str, Any]:
         return self._request_json("delete", f"/documents/{document_id}", timeout=30)
 
+    def get_runtime_llm_status(self) -> dict[str, Any]:
+        """Resolve active LLM provider using backend healthcheck."""
+        try:
+            health = self._request_json("get", "/health", timeout=8)
+        except (FrontendApiError, requests.RequestException):
+            return {
+                "primary_provider": "ollama",
+                "openai_valid": False,
+                "health_unavailable": True,
+                "detected_llm": None,
+            }
+
+        llm_status = str(health.get("llm") or "").lower()
+        if llm_status == "configured":
+            return {
+                "primary_provider": "openai",
+                "openai_valid": True,
+                "health_unavailable": False,
+                "detected_llm": llm_status,
+            }
+
+        return {
+            "primary_provider": "ollama",
+            "openai_valid": False,
+            "health_unavailable": False,
+            "detected_llm": llm_status,
+        }
+
     def _request_json(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
         response = requests.request(method, f"{self.api_base}{path}", **kwargs)
         try:

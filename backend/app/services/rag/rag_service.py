@@ -12,7 +12,7 @@ from openai import OpenAI
 
 from app.config import settings
 from app.models.schemas import SourceReference
-from app.services.embeddings import EmbeddingProvider, HashEmbeddingProvider
+from app.services.rag.embeddings import EmbeddingProvider, HashEmbeddingProvider
 
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 
@@ -577,6 +577,7 @@ class RAGService:
         context: List[str],
         use_ollama: bool = False,
         strict_mode: Optional[bool] = None,
+        raise_on_openai_error: bool = False,
     ) -> str:
         """
         Generate LLM response based on query and retrieved context.
@@ -585,6 +586,8 @@ class RAGService:
             query: User's question
             context: Retrieved document snippets
             use_ollama: Use local Ollama model instead of OpenAI
+            raise_on_openai_error: If True, propagates OpenAI failures so caller can
+                explicitly trigger fallback behavior.
 
         Returns:
             Generated response (temperature=0 for deterministic output)
@@ -612,6 +615,7 @@ class RAGService:
                 logger.warning("Failed to generate with Ollama: %s", exc)
 
         if self.openai_client and not prefer_ollama:
+            openai_failed = False
             try:
                 answer = self._generate_with_openai(prompt)
                 if answer and self._is_response_grounded(answer, context):
@@ -623,18 +627,22 @@ class RAGService:
                     return answer
             except Exception as exc:
                 logger.warning("Failed to generate with OpenAI: %s", exc)
+                openai_failed = True
+                if raise_on_openai_error:
+                    raise
 
-            try:
-                answer = self._generate_with_ollama(prompt)
-                if answer and self._is_response_grounded(answer, context):
-                    if not use_strict or self._validate_strict_evidence_format(answer, context):
+            if openai_failed:
+                try:
+                    answer = self._generate_with_ollama(prompt)
+                    if answer and self._is_response_grounded(answer, context):
+                        if not use_strict or self._validate_strict_evidence_format(answer, context):
+                            return answer
+                    if answer and use_strict:
+                        logger.warning("Discarded Ollama fallback response due to invalid strict evidence format")
+                    elif answer:
                         return answer
-                if answer and use_strict:
-                    logger.warning("Discarded Ollama fallback response due to invalid strict evidence format")
-                elif answer:
-                    return answer
-            except Exception as exc:
-                logger.warning("Failed to generate with Ollama fallback: %s", exc)
+                except Exception as exc:
+                    logger.warning("Failed to generate with Ollama fallback: %s", exc)
 
         if use_strict:
             strict_fallback = self._strict_fallback(query, context)

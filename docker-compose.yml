@@ -47,32 +47,9 @@ services:
         max-file: "3"
 
   # Ollama (Local LLM - Optional)
-  ollama:
-    image: ollama/ollama:latest
-    container_name: chatbot-ollama
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
-    environment:
-      OLLAMA_HOST: 0.0.0.0:11434
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    restart: unless-stopped
-    networks:
-      - chatbot_network
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-    # Uncomment to auto-pull a model on startup
-    # command: ollama serve & sleep 5 && ollama pull llama2 && sleep infinity
-
+  # PRODUCTION NOTE: Remove this service in CI via `--profile=dev` flag.
+  # CI runs with: `docker compose --profile=dev up` (Ollama excluded)
+  # Dev runs with: `docker compose up` or `docker compose --profile=dev up` (Ollama included)
   # Backend API
   backend:
     build:
@@ -86,6 +63,9 @@ services:
       - CHROMADB_HOST=chroma
       - CHROMADB_PORT=8000
       - CHROMADB_USE_REMOTE=true
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
+      - OPENAI_TEMPERATURE=${OPENAI_TEMPERATURE:-0.0}
       - OLLAMA_BASE_URL=http://ollama:11434
       - OLLAMA_MODEL=llama3.2:1b
       - USE_OLLAMA=true
@@ -134,6 +114,7 @@ services:
       - STREAMLIT_LOGGER_LEVEL=info
       - BACKEND_URL=http://backend:8000
       - OLLAMA_BASE_URL=http://ollama:11434
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
       - PYTHONUNBUFFERED=1
     ports:
       - "8501:8501"
@@ -162,8 +143,6 @@ volumes:
   postgres_data:
     driver: local
   chroma_data:
-    driver: local
-  ollama_data:
     driver: local
   backend_logs:
     driver: local

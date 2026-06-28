@@ -2,7 +2,6 @@
 
 setup:
 	bash setup.sh
-	docker compose exec backend python -m app.seed_data
 
 up:
 	docker compose up -d

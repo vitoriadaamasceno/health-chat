@@ -11,7 +11,8 @@ http://localhost:8000/api
 - Autenticação JWT Bearer é suportada e opcional em parte dos fluxos. Quando presente, o backend isola documentos, conversas e recuperação vetorial por `user_id`.
 - Rate limiting é aplicado em `POST /chat`, `POST /chat/stream` e `POST /documents/upload` via `slowapi`.
 - O fluxo de chat usa retrieval híbrido: busca vetorial no ChromaDB + busca lexical com Postgres full-text search, mescladas por Reciprocal Rank Fusion.
-- Geração de resposta pode usar OpenAI ou Ollama. Embeddings podem usar OpenAI, Ollama ou hash embedding para fallback local.
+- Geração de resposta usa OpenAI como padrão. Se OpenAI falhar ou não estiver configurado, o backend faz fallback automático para Ollama e sinaliza isso nos campos `llm_provider` e `llm_fallback_reason`.
+- Embeddings podem usar OpenAI, Ollama ou hash embedding para fallback local.
 
 ## Health
 
@@ -146,7 +147,6 @@ Body:
   "message": "Quais sao os sinais de alerta?",
   "conversation_id": "conv-123",
   "document_id": "doc-123",
-  "use_ollama": true,
   "strict_mode": true,
   "stream": false
 }
@@ -157,9 +157,15 @@ Campos do body:
 - `message` (string, obrigatório): pergunta do usuário
 - `conversation_id` (string, opcional): continua uma conversa existente
 - `document_id` (string, opcional): restringe retrieval a um documento
-- `use_ollama` (boolean, opcional): força uso do Ollama para geração
+- `use_ollama` (boolean, opcional, legado): campo mantido apenas por compatibilidade; atualmente é ignorado pelo backend
 - `strict_mode` (boolean, opcional): força resposta no formato estrito validado por evidência
 - `stream` (boolean, opcional): compatibilidade de payload; o stream efetivo é feito pelo endpoint SSE
+
+Comportamento do provider:
+
+- OpenAI é tentado primeiro quando configurado.
+- Se OpenAI falhar em tempo de execução, o backend refaz a geração com Ollama automaticamente.
+- Se OpenAI não estiver configurado, Ollama é usado diretamente.
 
 Resposta exemplo:
 
@@ -179,9 +185,16 @@ Resposta exemplo:
     }
   ],
   "confidence": 0.81,
-  "processing_time_ms": 1840
+  "processing_time_ms": 1840,
+  "llm_provider": "ollama",
+  "llm_fallback_reason": "OpenAI indisponivel/com erro; resposta gerada via Ollama"
 }
 ```
+
+Campos adicionais da resposta:
+
+- `llm_provider` (string, opcional): provider que gerou a resposta final (`openai` ou `ollama`)
+- `llm_fallback_reason` (string, opcional): motivo textual do fallback quando a resposta nao foi gerada pelo provider primario
 
 ### POST /chat/stream
 
@@ -190,14 +203,14 @@ Mesmo contrato de entrada do `/chat`, mas responde como `text/event-stream`.
 Eventos emitidos:
 
 - `data: {"token": "texto"}`: token incremental
-- `data: {"done": true, "conversation_id": "...", "confidence": 0.8, "processing_time_ms": 1200, "sources": [...]}`: metadados finais
+- `data: {"done": true, "conversation_id": "...", "confidence": 0.8, "processing_time_ms": 1200, "sources": [...], "llm_provider": "openai", "llm_fallback_reason": null}`: metadados finais
 
 Exemplo:
 
 ```bash
 curl -N -X POST "http://localhost:8000/api/chat/stream" \
   -H "Content-Type: application/json" \
-  -d '{"message":"Quais sao os sintomas?","use_ollama":true}'
+  -d '{"message":"Quais sao os sintomas?"}'
 ```
 
 ### GET /conversations

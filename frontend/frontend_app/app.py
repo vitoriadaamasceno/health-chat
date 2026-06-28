@@ -18,6 +18,7 @@ def main() -> None:
     inject_app_theme()
 
     api_client = ApiClient()
+    st.session_state.llm_runtime_status = api_client.get_runtime_llm_status()
     _render_sidebar(api_client)
     display_disclaimer()
     render_chat_interface(api_client)
@@ -42,22 +43,39 @@ def _render_sidebar(api_client: ApiClient) -> None:
             render_document_list(api_client)
 
         with tabs[1]:
-            _render_settings_tab()
+            _render_settings_tab(api_client)
 
 
-def _render_settings_tab() -> None:
+def _render_settings_tab(api_client: ApiClient) -> None:
     st.subheader("Configurações")
     available_llm_options = detect_available_llm_options()
-    if len(available_llm_options) > 1:
-        model_choice = st.radio(
-            "Modelo LLM",
-            [label for label, _ in available_llm_options],
-            index=next((index for index, (_, value) in enumerate(available_llm_options) if value == "ollama"), 0),
-            help="Escolha o modelo de linguagem",
-        )
-        st.caption(f"Modelo selecionado: {model_choice}")
+    provider_labels = [label for label, _ in available_llm_options]
+    runtime_status = st.session_state.get("llm_runtime_status")
+    if not isinstance(runtime_status, dict):
+        runtime_status = api_client.get_runtime_llm_status()
+        st.session_state.llm_runtime_status = runtime_status
+
+    openai_valid = bool(runtime_status.get("openai_valid"))
+    health_unavailable = bool(runtime_status.get("health_unavailable"))
+
+    if health_unavailable:
+        st.warning("Nao foi possivel validar a OpenAI no backend. Ollama sera usado automaticamente.")
+    elif openai_valid:
+        st.success("OpenAI validada no healthcheck: provider primario para geracao de respostas.")
+        st.caption("Fallback automatico ativo: em caso de erro na OpenAI, a aplicacao usa Ollama.")
     else:
-        st.info("Nenhuma LLM externa detectada. Ollama está sendo usado automaticamente.")
+        st.info("OpenAI indisponivel ou invalida no healthcheck. Ollama esta sendo usado automaticamente.")
+
+    st.markdown("### Diagnostico LLM")
+    st.markdown(
+        "\n".join(
+            [
+                f"- **Provider primario:** {'OpenAI' if openai_valid else 'Ollama'}",
+                "- **Fallback automatico:** Ollama",
+                f"- **Providers detectados no ambiente:** {', '.join(provider_labels)}",
+            ]
+        )
+    )
 
     st.markdown("---")
     st.session_state.use_stream = st.toggle(
